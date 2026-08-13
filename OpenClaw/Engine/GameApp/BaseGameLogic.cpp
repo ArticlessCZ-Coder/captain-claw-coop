@@ -388,20 +388,10 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
         {
             Logger::LogMemCheckpoint("VLoadGame: actor " + ToStr(actorIdx) + "/" + ToStr(numActors));
         }
-#ifdef MIYOO_MINI
-        // Every run so far has died somewhere past actor ~1400 with even the
-        // watchdog thread going silent, so the coarse every-100 checkpoints
-        // can't say which actor is responsible. Name each one individually
-        // through the danger zone, flushed to disk so the last line survives
-        // whatever kills the process.
-        if (actorIdx >= 1300)
-        {
-            const char* actorType = pActorElem->Attribute("Type");
-            SDL_Log("[LOADDBG] t=%u ms actor %d/%d type=%s",
-                SDL_GetTicks(), actorIdx, numActors, actorType ? actorType : "(none)");
-            Logger::FlushLogToDisk();
-        }
-#endif
+        // (The per-actor fsync'd tracing that lived here has done its job: the
+        // loop provably runs all 1505 actors. It cost ~72ms per actor in SD
+        // syncs - 15 of the 22 seconds this loop appeared to take - so it is
+        // gone rather than left switched off.)
         //LOG("Creating actor: " + std::string(pActorElem->Attribute("Type")));
         //if (std::string(pActorElem->Attribute("Type")) != "Plane") break;
         StrongActorPtr pActor = VCreateActor(pActorElem, NULL);
@@ -520,6 +510,7 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
 
     loadingProgress = 100.0f;
     RenderLoadingScreen(pBackgroundImage, backgroundRect, scale, loadingProgress);
+    Logger::LogMemCheckpoint("VLoadGame: after final RenderLoadingScreen(100%)");
 
     LOG("Level loaded !");
     LOG("Level name: " + m_pCurrentLevel->m_LevelName);
@@ -529,6 +520,7 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     // TODO: This is a bit hacky but it helps with development (prevents entering cheats over and over again). It can be data driven.
     LOG("Loading startup ingame commands...");
     ExecuteStartupCommands(g_pApp->GetGameConfig()->startupCommandsFile);
+    Logger::LogMemCheckpoint("VLoadGame: after ExecuteStartupCommands");
 
     /*int skullsCount = m_pCurrentLevel->m_TotalPickupsMap[PickupType_Treasure_Skull_Blue] +
         m_pCurrentLevel->m_TotalPickupsMap[PickupType_Treasure_Skull_Red] +
@@ -559,9 +551,11 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     LOG("Rings count: " + ToStr(Rings));*/
 
     pEventMgr->VTriggerEvent(IEventDataPtr(new EventData_World_Finished_Loading()));
+    Logger::LogMemCheckpoint("VLoadGame: after World_Finished_Loading event");
 
     SAFE_DELETE(pXmlLevelRoot);
 
+    Logger::LogMemCheckpoint("VLoadGame: RETURNING TRUE - level load complete");
     return true;
 }
 
@@ -906,6 +900,21 @@ void BaseGameLogic::VOnUpdate(uint32 msDiff)
 
         case GameState_IngameRunning:
         {
+#ifdef MIYOO_MINI
+            // The level now provably finishes loading; what is still unproven is
+            // whether the first real gameplay frames render (physics stepping
+            // 1500 bodies and drawing the scene for the first time). Trace the
+            // opening frames, flushed to disk, then get out of the way -
+            // per-frame fsync costs ~72ms on this SD card.
+            {
+                static int s_IngameFrame = 0;
+                if (s_IngameFrame < 20)
+                {
+                    Logger::LogMemCheckpoint("INGAME frame " + ToStr(s_IngameFrame) + " begin");
+                }
+                s_IngameFrame++;
+            }
+#endif
             if (m_pProcessMgr)
             {
                 m_pProcessMgr->UpdateProcesses(msDiff);
