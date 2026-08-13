@@ -125,7 +125,16 @@ void PhysicsContactListener::BeginContact(b2Contact* pContact)
                 pFixtureB->GetUserData() == (void*)FixtureType_Death)
             {
                 shared_ptr<PhysicsComponent> pPhysicsComponent = GetPhysicsComponentFromB2Body(pFixtureA->GetBody());
-                assert(pPhysicsComponent != nullptr);
+                // Box2D can report a contact for a body whose actor has already
+                // been destroyed, which the "Ground fixture" case below has
+                // always handled explicitly. Everywhere else only asserted -
+                // and asserts compile out of the Release build this ships as,
+                // turning the same situation into a null dereference. That is
+                // what segfaulted the first time the game actually ran a level.
+                if (pPhysicsComponent == nullptr)
+                {
+                    return;
+                }
 
                 pPhysicsComponent->OnBeginFootContact();
             }
@@ -139,7 +148,10 @@ void PhysicsContactListener::BeginContact(b2Contact* pContact)
             if (pFixtureB->GetBody()->GetType() == b2_dynamicBody)
             {
                 shared_ptr<PhysicsComponent> pPhysicsComponent = GetPhysicsComponentFromB2Body(pFixtureB->GetBody());
-                assert(pPhysicsComponent != nullptr);
+                if (pPhysicsComponent == nullptr)
+                {
+                    return;
+                }
 
                 pPhysicsComponent->AddOverlappingLadder(pFixtureA);
             }
@@ -353,7 +365,13 @@ void PhysicsContactListener::BeginContact(b2Contact* pContact)
                     Actor* pActor = static_cast<Actor*>(pFixtureA->GetBody()->GetUserData());
                     assert(pActor);
 
-                    bool bIsClaw = MakeStrongPtr(static_cast<Actor*>(pFixtureB->GetBody()->GetUserData())->GetComponent<ClawControllableComponent>()) != nullptr;
+                    // Fixture A's user data is null-checked by the condition
+                    // above, but fixture B's never was - and plenty of bodies
+                    // carry none, so this dereferenced null as soon as one of
+                    // them touched a crumbling peg.
+                    Actor* pOtherActor = static_cast<Actor*>(pFixtureB->GetBody()->GetUserData());
+                    bool bIsClaw = pOtherActor &&
+                        (MakeStrongPtr(pOtherActor->GetComponent<ClawControllableComponent>()) != nullptr);
 
                     shared_ptr<CrumblingPegAIComponent> pCrumblingPegComponent =
                         MakeStrongPtr(pActor->GetComponent<CrumblingPegAIComponent>(CrumblingPegAIComponent::g_Name));
@@ -576,7 +594,10 @@ void PhysicsContactListener::EndContact(b2Contact* pContact)
                 pFixtureB->GetUserData() == (void*)FixtureType_Death)
             {
                 shared_ptr<PhysicsComponent> pPhysicsComponent = GetPhysicsComponentFromB2Body(pFixtureA->GetBody());
-                assert(pPhysicsComponent != nullptr);
+                if (pPhysicsComponent == nullptr)
+                {
+                    return;
+                }
 
                 pPhysicsComponent->OnEndFootContact();
             }
@@ -594,7 +615,10 @@ void PhysicsContactListener::EndContact(b2Contact* pContact)
             if (pFixtureB->GetBody()->GetType() == b2_dynamicBody)
             {
                 shared_ptr<PhysicsComponent> pPhysicsComponent = GetPhysicsComponentFromB2Body(pFixtureB->GetBody());
-                assert(pPhysicsComponent != nullptr);
+                if (pPhysicsComponent == nullptr)
+                {
+                    return;
+                }
 
                 pPhysicsComponent->RemoveOverlappingLadder(pFixtureA);
             }
