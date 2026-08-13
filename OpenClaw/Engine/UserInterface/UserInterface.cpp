@@ -718,6 +718,17 @@ bool ScreenElementMenuPage::VOnEvent(SDL_Event& evt)
         }
 
         SDL_Keycode keyCode = SDL_GetScancodeFromKey(evt.key.keysym.sym);
+#ifdef MIYOO_MINI
+        // Physical "B" button sends LCTRL (see the MYKEY_B -> SDLK_LCTRL entry
+        // in sdl2-miyoo-src's SDL_event_mmiyoo.c key table) - there's no
+        // dedicated "back" button on this handheld, so make B behave like
+        // Escape in menus (every MENU.XML page already binds a back/cancel
+        // event to KeyType=Escape).
+        if (keyCode == SDL_SCANCODE_LCTRL)
+        {
+            keyCode = SDL_SCANCODE_ESCAPE;
+        }
+#endif
         if (keyCode == SDL_SCANCODE_DOWN)
         {
             MoveToMenuItemIdx(activeMenuItemIdx, 1);

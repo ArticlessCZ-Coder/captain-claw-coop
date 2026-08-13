@@ -177,6 +177,7 @@ void RenderLoadingScreen(shared_ptr<Image> pBackground, SDL_Rect& renderRect, Po
 
     Util::RenderForcePresent(pRenderer);
 
+    SDL_Log("[TEXDBG] RenderLoadingScreen destroying bars %p %p", (void*)pTotalProgressBar, (void*)pRemainingProgressBar);
     SDL_DestroyTexture(pTotalProgressBar);
     SDL_DestroyTexture(pRemainingProgressBar);
 }

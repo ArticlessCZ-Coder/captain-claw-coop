@@ -8,6 +8,14 @@
 namespace Logger
 {
     void GetOutputString(std::string& outOutputBuffer, const std::string& tag, const std::string& message, const char* funcName, const char* sourceFile, unsigned int lineNum);
+
+    // Bisecting the Miyoo Mini swap-thrashing investigation (PROJECT_STATUS.md
+    // section 9, finding B) needs checkpoints inside engine init/menu-setup
+    // code, not just at SDL texture creation - most of the unexplained RSS
+    // growth happens between those texture calls, not during them. Reads
+    // VmRSS/VmSwap straight from the kernel (same source as the SDL render
+    // backend's diagnostic logging) so both logs are directly comparable.
+    void LogMemCheckpoint(const std::string& tag);
 }
 
 

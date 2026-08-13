@@ -30,6 +30,7 @@ Image::Image(SDL_Texture* pSDLTexture)
 Image::~Image()
 {
     if (m_pTexture) {
+        SDL_Log("[TEXDBG] ~Image destroying texture %p", (void*)m_pTexture);
         SDL_DestroyTexture(m_pTexture);
         m_pTexture = NULL;
     }

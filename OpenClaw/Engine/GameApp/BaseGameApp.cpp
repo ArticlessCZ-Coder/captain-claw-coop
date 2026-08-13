@@ -59,8 +59,10 @@ bool BaseGameApp::Initialize(int argc, char** argv)
     VRegisterGameEvents();
 
     // Initialization sequence
+    Logger::LogMemCheckpoint("Initialize start");
     if (!InitializeEventMgr()) return false;
     if (!InitializeDisplay(m_GameOptions)) return false;
+    Logger::LogMemCheckpoint("after InitializeDisplay");
     if (!InitializeAudio(m_GameOptions)) return false;
     if (!InitializeFont(m_GameOptions)) return false;
     if (!InitializeResources(m_GameOptions)) return false;
@@ -71,18 +73,37 @@ bool BaseGameApp::Initialize(int argc, char** argv)
 
     RegisterAllDelegates();
 
+    Logger::LogMemCheckpoint("before VCreateGameAndView");
     m_pGame = VCreateGameAndView();
     if (!m_pGame)
     {
         LOG_ERROR("Failed to initialize game logic.");
         return false;
     }
+    Logger::LogMemCheckpoint("after VCreateGameAndView");
 
+#if !(defined(MIYOO_MINI))
+    // On desktop this warms the (large) resource cache with commonly-used
+    // assets so gameplay doesn't stutter on first access. On Miyoo Mini
+    // ResourceCacheSize is only 16MB (see config.xml / PROJECT_STATUS.md
+    // section 9) - most of what /CLAW/* and /GAME/* decode here gets evicted
+    // again by LRU within the same startup sequence (confirmed: no "Out of
+    // memory in resource cache" warnings, and /STATES/* below measurably
+    // *reduced* RSS via eviction, so the 16MB cap itself is respected). The
+    // problem is the churn: decoding hundreds of PCX/WAV files just to evict
+    // most of them again leaves a permanent RSS high-water mark (~55MB in
+    // testing) because glibc malloc doesn't return that memory to the OS -
+    // on a 100MB-RAM device that alone is most of the swap-thrashing budget,
+    // for zero benefit since ResourceCache::GetHandle() already lazy-loads
+    // on first real use at runtime.
     m_pResourceMgr->VPreload("/CLAW/*", NULL, ORIGINAL_RESOURCE);
     m_pResourceMgr->VPreload("/GAME/*", NULL, ORIGINAL_RESOURCE);
     m_pResourceMgr->VPreload("/STATES/*", NULL, ORIGINAL_RESOURCE);
+#endif
+    Logger::LogMemCheckpoint("after ORIGINAL_RESOURCE preload (skipped on MIYOO_MINI)");
 
     m_pResourceMgr->VPreload("*", NULL, CUSTOM_RESOURCE);
+    Logger::LogMemCheckpoint("after preload CUSTOM_RESOURCE *");
 
     if (!VPerformStartupTests())
     {
@@ -374,6 +395,7 @@ void BaseGameApp::OnEvent(SDL_Event& event)
 void BaseGameApp::OnDisplayChange(int newWidth, int newHeight)
 {
     LOG("Display changed. New Width-Height: " + ToStr(newWidth) + "-" + ToStr(newHeight));
+    Logger::LogMemCheckpoint("OnDisplayChange");
 }
 
 void BaseGameApp::VOnRestore()
@@ -906,6 +928,7 @@ bool BaseGameApp::InitializeResources(GameOptions& gameOptions)
     m_pResourceMgr->VAddResourceCache(pCustomCache);
 
     LOG("Resource cache successfully initialized");
+    Logger::LogMemCheckpoint("after resource cache init");
 
     return true;
 }
@@ -1032,6 +1055,7 @@ bool BaseGameApp::ReadActorXmlPrototypes(GameOptions& gameOptions)
     {
         LOG_ERROR("Some of the actor prototypes were not loaded.");
     }
+    Logger::LogMemCheckpoint("after actor prototypes loaded");
 
     return loadedAllRequired;
 }

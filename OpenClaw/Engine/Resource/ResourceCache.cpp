@@ -408,11 +408,11 @@ char* ResourceCache::Allocate(uint32 size)
 
 void ResourceCache::FreeOneResource()
 {
-    //LOG("FreeOneResource");
     ResourceHandleList::iterator gonner = _lruList.end();
     gonner--;
 
     shared_ptr<ResourceHandle> handle = *gonner;
+    SDL_Log("[TEXDBG] evicting resource '%s' refcount=%ld", handle->GetName().c_str(), (long)handle.use_count());
 
     _lruList.pop_back();
     _resourceMap.erase(handle->GetName());

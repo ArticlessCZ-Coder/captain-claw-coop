@@ -43,9 +43,9 @@ ScreenElementHUD::~ScreenElementHUD()
 
     m_HUDElementsMap.clear();
 
-    SDL_DestroyTexture(m_pFPSTexture);
-    SDL_DestroyTexture(m_pPositionTexture);
-    SDL_DestroyTexture(m_pBossBarTexture);
+    if (m_pFPSTexture) { SDL_DestroyTexture(m_pFPSTexture); }
+    if (m_pPositionTexture) { SDL_DestroyTexture(m_pPositionTexture); }
+    if (m_pBossBarTexture) { SDL_DestroyTexture(m_pBossBarTexture); }
 }
 
 bool ScreenElementHUD::Initialize(SDL_Renderer* pRenderer, shared_ptr<CameraNode> pCamera)
