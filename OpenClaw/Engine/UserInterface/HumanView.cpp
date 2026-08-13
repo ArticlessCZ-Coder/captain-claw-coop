@@ -698,6 +698,15 @@ void HumanView::LoadGameDelegate(IEventDataPtr pEventData)
     }
 }
 
+void HumanView::ReleaseMenu()
+{
+    if (m_pMenu)
+    {
+        m_ScreenElements.remove(m_pMenu);
+        m_pMenu.reset();
+    }
+}
+
 void HumanView::EnterMenuDelegate(IEventDataPtr pEventData)
 {
     if (g_pApp->GetGameLogic()->GetGameState() == GameState_Menu)

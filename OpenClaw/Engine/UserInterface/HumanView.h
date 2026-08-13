@@ -44,6 +44,14 @@ public:
     shared_ptr<Scene> GetScene() const { return m_pScene; }
 
     bool EnterMenu(TiXmlElement* pMenuData);
+
+    // Drops the main menu and its textures. EnterMenuDelegate() already does
+    // the mirror image of this when going game -> menu (clearing scene, HUD
+    // and in-game menu), but nothing released the main menu going menu ->
+    // game, so its ~4.7MB of PCX textures stayed resident through the whole
+    // level load - the exact point where this device has least memory to
+    // spare. EnterMenu() rebuilds it on demand, so dropping it is safe.
+    void ReleaseMenu();
     void LoadScoreScreen(TiXmlElement* pScoreScreenRootElem);
     bool LoadGame(TiXmlElement* pLevelXmlElem, LevelData* pLevelData);
 

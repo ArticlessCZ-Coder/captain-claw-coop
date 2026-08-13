@@ -214,6 +214,11 @@ private:
     ResourceHandleList _lruList;
     ResourceLoaderList _resourceLoaderList;
     ResourceHandleMap _resourceMap;
+
+    // Position of each live handle within _lruList, so Update() can move a
+    // handle to the front without scanning the list. std::list iterators stay
+    // valid across splice/insert, so these stay good until the node is erased.
+    std::map<ResourceHandle*, ResourceHandleList::iterator> _lruIterMap;
 };
 
 #endif

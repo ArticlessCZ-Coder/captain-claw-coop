@@ -167,19 +167,38 @@ void RenderLoadingScreen(shared_ptr<Image> pBackground, SDL_Rect& renderRect, Po
     SDL_Rect totalProgressBarRect = { renderRect.w / 4, (int)(renderRect.h * 0.75), progressFullLength, progressHeight };
     SDL_Rect remainingProgressBarRect = { renderRect.w / 4, (int)(renderRect.h * 0.75), progressCurrLength, progressHeight };
 
-    SDL_Texture* pTotalProgressBar = Util::CreateSDLTextureRect(
-        progressFullLength, progressHeight, COLOR_BLACK, pRenderer);
-    SDL_Texture* pRemainingProgressBar = Util::CreateSDLTextureRect(
-        remainingProgressBarRect.w, remainingProgressBarRect.h, COLOR_RED, pRenderer);
+    // Both bars are a flat colour and only ever change in width, so build them
+    // once at full width and blit a sub-rect of the red one for the current
+    // progress. This function runs ~85 times per level load; recreating (and
+    // destroying) two textures on every one of those meant ~170 surface
+    // allocations, texture allocations and frees during the tightest part of
+    // loading, all to draw two solid rectangles.
+    static SDL_Texture* s_pTotalProgressBar = NULL;
+    static SDL_Texture* s_pRemainingProgressBar = NULL;
+    static int s_CachedWidth = -1;
+    static int s_CachedHeight = -1;
 
-    SDL_RenderCopy(pRenderer, pTotalProgressBar, NULL, &totalProgressBarRect);
-    SDL_RenderCopy(pRenderer, pRemainingProgressBar, NULL, &remainingProgressBarRect);
+    if ((s_CachedWidth != progressFullLength) || (s_CachedHeight != progressHeight))
+    {
+        if (s_pTotalProgressBar) { SDL_DestroyTexture(s_pTotalProgressBar); }
+        if (s_pRemainingProgressBar) { SDL_DestroyTexture(s_pRemainingProgressBar); }
+
+        s_pTotalProgressBar = Util::CreateSDLTextureRect(
+            progressFullLength, progressHeight, COLOR_BLACK, pRenderer);
+        s_pRemainingProgressBar = Util::CreateSDLTextureRect(
+            progressFullLength, progressHeight, COLOR_RED, pRenderer);
+        s_CachedWidth = progressFullLength;
+        s_CachedHeight = progressHeight;
+    }
+
+    SDL_RenderCopy(pRenderer, s_pTotalProgressBar, NULL, &totalProgressBarRect);
+    if (progressCurrLength > 0)
+    {
+        SDL_Rect remainingSrcRect = { 0, 0, progressCurrLength, progressHeight };
+        SDL_RenderCopy(pRenderer, s_pRemainingProgressBar, &remainingSrcRect, &remainingProgressBarRect);
+    }
 
     Util::RenderForcePresent(pRenderer);
-
-    SDL_Log("[TEXDBG] RenderLoadingScreen destroying bars %p %p", (void*)pTotalProgressBar, (void*)pRemainingProgressBar);
-    SDL_DestroyTexture(pTotalProgressBar);
-    SDL_DestroyTexture(pRemainingProgressBar);
 }
 
 bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
@@ -189,6 +208,21 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
 
     // Stop all audio
     g_pApp->GetAudio()->StopAllSounds();
+
+#ifdef MIYOO_MINI
+    // Free the main menu before (not after) the level load - see
+    // HumanView::ReleaseMenu(). Doing it here rather than in
+    // HumanView::LoadGame() matters: LoadGame() only runs once every actor is
+    // already built, which is far past the memory peak this is meant to relieve.
+    for (auto pGameView : m_GameViews)
+    {
+        if (pGameView->VGetType() == GameView_Human)
+        {
+            static_pointer_cast<HumanView>(pGameView)->ReleaseMenu();
+        }
+    }
+    Logger::LogMemCheckpoint("VLoadGame: after ReleaseMenu");
+#endif
 
     m_pPhysics.reset(CreateClawPhysics());
 
@@ -343,14 +377,31 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
 
     uint32 clawId = -1;
     int actorIdx = 0;
-    for (TiXmlElement* pActorElem = pXmlLevelRoot->FirstChildElement("Actor");
-        pActorElem != NULL;
-        pActorElem = pActorElem->NextSiblingElement("Actor"), actorIdx++)
+    TiXmlElement* pActorElem = pXmlLevelRoot->FirstChildElement("Actor");
+    while (pActorElem != NULL)
     {
+        // Grab the next sibling before possibly deleting pActorElem below -
+        // NextSiblingElement() on an already-deleted node is UB.
+        TiXmlElement* pNextActorElem = pActorElem->NextSiblingElement("Actor");
+
         if ((actorIdx % 100) == 0)
         {
             Logger::LogMemCheckpoint("VLoadGame: actor " + ToStr(actorIdx) + "/" + ToStr(numActors));
         }
+#ifdef MIYOO_MINI
+        // Every run so far has died somewhere past actor ~1400 with even the
+        // watchdog thread going silent, so the coarse every-100 checkpoints
+        // can't say which actor is responsible. Name each one individually
+        // through the danger zone, flushed to disk so the last line survives
+        // whatever kills the process.
+        if (actorIdx >= 1300)
+        {
+            const char* actorType = pActorElem->Attribute("Type");
+            SDL_Log("[LOADDBG] t=%u ms actor %d/%d type=%s",
+                SDL_GetTicks(), actorIdx, numActors, actorType ? actorType : "(none)");
+            Logger::FlushLogToDisk();
+        }
+#endif
         //LOG("Creating actor: " + std::string(pActorElem->Attribute("Type")));
         //if (std::string(pActorElem->Attribute("Type")) != "Plane") break;
         StrongActorPtr pActor = VCreateActor(pActorElem, NULL);
@@ -370,6 +421,20 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
         {
             return false;
         }
+
+#ifdef MIYOO_MINI
+        // Actor::Init()/VCreateComponent() only ever copy data out of this
+        // node (into _name, component members, etc.) - nothing keeps the
+        // TiXmlElement* itself alive past VCreateActor() returning (actors
+        // rebuild their own XML via ToXML() for saves/resets rather than
+        // referencing the original level document). Deleting each Actor node
+        // as soon as it's consumed spreads the ~20MB level XML DOM tree's
+        // memory cost out over the whole loop instead of holding all of it
+        // until the loop finishes (PROJECT_STATUS.md section 15).
+        pXmlLevelRoot->RemoveChild(pActorElem);
+#endif
+        pActorElem = pNextActorElem;
+        actorIdx++;
 
         loadingProgress += actorToPercent;
         if ((loadingProgress - lastProgress) > 1.0f)

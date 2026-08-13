@@ -385,6 +385,7 @@ std::shared_ptr<ResourceHandle> ResourceCache::Load(Resource* r)
     }
 
     _lruList.push_front(handle);
+    _lruIterMap[handle.get()] = _lruList.begin();
     _resourceMap[r->GetName()] = handle;
 
     return handle;
@@ -397,8 +398,21 @@ std::shared_ptr<ResourceHandle> ResourceCache::Find(Resource* r)
 
 void ResourceCache::Update(std::shared_ptr<ResourceHandle> handle)
 {
-    _lruList.remove(handle);
-    _lruList.push_front(handle);
+    // std::list::remove() is a linear scan of the whole LRU list, and this runs
+    // on every single cache hit - with hundreds of cached resources and
+    // thousands of lookups while building a level's actors, that turned
+    // "touch the most recently used resource" into a lot of pointer chasing.
+    // splice() moves the node in constant time and keeps iterators valid.
+    auto iterIt = _lruIterMap.find(handle.get());
+    if (iterIt != _lruIterMap.end())
+    {
+        _lruList.splice(_lruList.begin(), _lruList, iterIt->second);
+    }
+    else
+    {
+        _lruList.push_front(handle);
+        _lruIterMap[handle.get()] = _lruList.begin();
+    }
 }
 
 char* ResourceCache::Allocate(uint32 size)
@@ -424,8 +438,8 @@ void ResourceCache::FreeOneResource()
     gonner--;
 
     shared_ptr<ResourceHandle> handle = *gonner;
-    SDL_Log("[TEXDBG] evicting resource '%s' refcount=%ld", handle->GetName().c_str(), (long)handle.use_count());
 
+    _lruIterMap.erase(handle.get());
     _lruList.pop_back();
     _resourceMap.erase(handle->GetName());
 }
@@ -465,7 +479,16 @@ bool ResourceCache::MakeRoom(uint32 size)
 
 void ResourceCache::Free(std::shared_ptr<ResourceHandle> gonner)
 {
-    _lruList.remove(gonner);
+    auto iterIt = _lruIterMap.find(gonner.get());
+    if (iterIt != _lruIterMap.end())
+    {
+        _lruList.erase(iterIt->second);
+        _lruIterMap.erase(iterIt);
+    }
+    else
+    {
+        _lruList.remove(gonner);
+    }
     _resourceMap.erase(gonner->GetName());
 }
 
