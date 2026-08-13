@@ -135,7 +135,14 @@ Image* Image::CreatePcxImage(char* rawBuffer, uint32_t size, SDL_Renderer* rende
 
     SDL_Texture* pTexture = NULL;
 
-#ifdef MIYOO_MINI
+// Disabled pending investigation: this path made the game crash with SIGKILL
+// before even reaching the menu (previously it always got there fine, even
+// with the "black text background" bug). Falls back to the always-known-good
+// SDL_CreateTextureFromSurface path below until root-caused. See
+// PROJECT_STATUS.md / sdl2-miyoo-src commit "Add MMIYOO_SetTextureColorKey"
+// for what this was trying to do (avoid the ARGB8888 memory-doubling
+// promotion SDL_CreateTextureFromSurface applies to colorkeyed surfaces).
+#if defined(MIYOO_MINI) && 0
     if (useColorKey)
     {
         // SDL_CreateTextureFromSurface() promotes *any* surface with a colorkey
