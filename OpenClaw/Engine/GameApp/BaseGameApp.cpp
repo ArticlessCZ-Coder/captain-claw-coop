@@ -284,6 +284,21 @@ void BaseGameApp::StepLoop() {
 
         if (m_pGame)
         {
+#ifdef MIYOO_MINI
+            // VLoadGame() now provably returns true, but the first gameplay
+            // frame is never reached - and this is why: the frame that finishes
+            // loading goes straight on to render the freshly built scene here,
+            // before the state machine ever advances to GameState_IngameRunning.
+            // So the first draw of ~1500 actors happens in *this* loop
+            // iteration. Bracket update and render separately for the first few
+            // frames after loading to see which one it dies in.
+            static int s_PostLoadFrame = -1;
+            const bool bTracePostLoad =
+                (m_pGame->GetGameState() == GameState_LoadingLevel) ||
+                (m_pGame->GetGameState() == GameState_IngameRunning);
+            if (bTracePostLoad && (s_PostLoadFrame < 0)) { s_PostLoadFrame = 0; }
+            const bool bTraceThisFrame = (s_PostLoadFrame >= 0) && (s_PostLoadFrame < 12);
+#endif
             // Update game
             {
                 //PROFILE_CPU("ONLY GAME UPDATE");
@@ -291,12 +306,27 @@ void BaseGameApp::StepLoop() {
                 m_pGame->VOnUpdate(elapsedTime);
             }
 
+#ifdef MIYOO_MINI
+            if (bTraceThisFrame)
+            {
+                Logger::LogMemCheckpoint("POSTLOAD frame " + ToStr(s_PostLoadFrame) + ": update done, entering render");
+            }
+#endif
+
             // Render game
             for (auto &pGameView : m_pGame->m_GameViews)
             {
                 //PROFILE_CPU("ONLY RENDER");
                 pGameView->VOnRender(elapsedTime);
             }
+
+#ifdef MIYOO_MINI
+            if (bTraceThisFrame)
+            {
+                Logger::LogMemCheckpoint("POSTLOAD frame " + ToStr(s_PostLoadFrame) + ": render done");
+            }
+            if (s_PostLoadFrame >= 0) { s_PostLoadFrame++; }
+#endif
             
             //m_pGame->VRenderDiagnostics();
         }

@@ -35,12 +35,37 @@ void Scene::OnRender()
 {
     if (m_pRoot && m_pCamera)
     {
+#ifdef MIYOO_MINI
+        // Walking the freshly built level scene graph for the first time is the
+        // last thing the process is known to attempt before vanishing. Split
+        // the four traversal stages apart for the opening frames so the log
+        // says which of them it is, rather than just "somewhere in the scene".
+        static int s_SceneFrame = 0;
+        const bool bTrace = (s_SceneFrame < 4);
+        if (bTrace) { Logger::LogMemCheckpoint("SCENE frame " + ToStr(s_SceneFrame) + ": SetViewPosition"); }
+#endif
         m_pCamera->SetViewPosition(this);
 
+#ifdef MIYOO_MINI
+        if (bTrace) { Logger::LogMemCheckpoint("SCENE frame " + ToStr(s_SceneFrame) + ": VPreRender"); }
+#endif
         m_pRoot->VPreRender(this);
+#ifdef MIYOO_MINI
+        if (bTrace) { Logger::LogMemCheckpoint("SCENE frame " + ToStr(s_SceneFrame) + ": VRender"); }
+#endif
         m_pRoot->VRender(this);
+#ifdef MIYOO_MINI
+        if (bTrace) { Logger::LogMemCheckpoint("SCENE frame " + ToStr(s_SceneFrame) + ": VRenderChildren (the big one)"); }
+#endif
         m_pRoot->VRenderChildren(this);
+#ifdef MIYOO_MINI
+        if (bTrace) { Logger::LogMemCheckpoint("SCENE frame " + ToStr(s_SceneFrame) + ": VPostRender"); }
+#endif
         m_pRoot->VPostRender(this);
+#ifdef MIYOO_MINI
+        if (bTrace) { Logger::LogMemCheckpoint("SCENE frame " + ToStr(s_SceneFrame) + ": done"); }
+        s_SceneFrame++;
+#endif
     }
 }
 
