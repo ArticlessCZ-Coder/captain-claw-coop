@@ -2,6 +2,9 @@
 #include <SDL2/SDL_image.h>
 #include "Image.h"
 #include "../SharedDefines.h"
+#ifdef MIYOO_MINI
+#include <SDL2/SDL_mmiyoo_ext.h>
+#endif
 
 Image::Image()
     :
@@ -130,12 +133,46 @@ Image* Image::CreatePcxImage(char* rawBuffer, uint32_t size, SDL_Renderer* rende
         return NULL;
     }
 
+    SDL_Texture* pTexture = NULL;
+
+#ifdef MIYOO_MINI
     if (useColorKey)
     {
-        SDL_SetColorKey(pSurface, SDL_TRUE, SDL_MapRGB(pSurface->format, colorKey.r, colorKey.g, colorKey.b));
+        // SDL_CreateTextureFromSurface() promotes *any* surface with a colorkey
+        // to an alpha-capable format (SDL_HasColorKey() alone triggers its
+        // needAlpha logic in SDL_render.c) — on this platform that means
+        // ARGB8888, double the memory of RGB565, for what's really a plain
+        // opaque sprite with one transparent cutout color. Nearly every PCX
+        // in this game uses colorkey transparency, so that adds up fast on a
+        // memory-constrained device (see PROJECT_STATUS.md — this is what was
+        // OOM-killing level loads). Build the texture by hand in RGB565 and
+        // let the mmiyoo render backend do the cutout in hardware instead of
+        // via a stored alpha channel.
+        SDL_Surface* pRgb565Surface = SDL_ConvertSurfaceFormat(pSurface, SDL_PIXELFORMAT_RGB565, 0);
+        if (pRgb565Surface != NULL)
+        {
+            pTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB565,
+                SDL_TEXTUREACCESS_STATIC, pRgb565Surface->w, pRgb565Surface->h);
+            if (pTexture != NULL)
+            {
+                SDL_UpdateTexture(pTexture, NULL, pRgb565Surface->pixels, pRgb565Surface->pitch);
+                Uint32 colorKey565 = SDL_MapRGB(pRgb565Surface->format, colorKey.r, colorKey.g, colorKey.b);
+                MMIYOO_SetTextureColorKey(pTexture, colorKey565);
+            }
+            SDL_FreeSurface(pRgb565Surface);
+        }
+    }
+#endif
+
+    if (pTexture == NULL)
+    {
+        if (useColorKey)
+        {
+            SDL_SetColorKey(pSurface, SDL_TRUE, SDL_MapRGB(pSurface->format, colorKey.r, colorKey.g, colorKey.b));
+        }
+        pTexture = SDL_CreateTextureFromSurface(renderer, pSurface);
     }
 
-    SDL_Texture* pTexture = SDL_CreateTextureFromSurface(renderer, pSurface);
     SDL_FreeSurface(pSurface);
 
     if (pTexture == NULL)
