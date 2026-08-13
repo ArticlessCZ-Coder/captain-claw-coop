@@ -1,6 +1,7 @@
 //#define SDL_MAIN_HANDLED
 //#pragma comment(linker, "/SUBSYSTEM:windows /ENTRY:mainCRTStartup")
 
+#include <cstdio>
 #include "Engine/GameApp/MainLoop.h"
 #include "ClawGameApp.h"
 
@@ -37,6 +38,15 @@ extern "C" void Java_org_libsdl_app_SDLActivity_nativeInit( \
 
 int main(int argc, char* argv[])
 {
+#ifdef MIYOO_MINI
+    // stdout is fully buffered when redirected to a file (log.txt via
+    // launch_claw.sh), so a hard crash (SIGSEGV etc) loses every buffered
+    // SDL_Log line — log.txt ends up with nothing but the shell's own
+    // "Segmentation fault". Force line buffering so each log line lands on
+    // disk as it's printed, regardless of how the process dies.
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    setvbuf(stderr, NULL, _IOLBF, 0);
+#endif
 #ifdef _CRTDBG_MAP_ALLOC
     _CrtSetReportMode( _CRT_WARN, _CRTDBG_MODE_FILE );
     _CrtSetReportFile( _CRT_WARN, _CRTDBG_FILE_STDOUT );
