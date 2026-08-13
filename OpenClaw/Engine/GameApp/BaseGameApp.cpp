@@ -29,6 +29,8 @@
 #endif
 
 #ifdef MIYOO_MINI
+#include <SDL2/SDL_mmiyoo_ext.h>
+
 // Investigating an intermittent freeze on Miyoo Mini (PROJECT_STATUS.md
 // section 12) that looks device-level (same build sometimes runs fine,
 // sometimes hangs at the exact same point) rather than a deterministic code
@@ -326,6 +328,38 @@ void BaseGameApp::StepLoop() {
                 Logger::LogMemCheckpoint("POSTLOAD frame " + ToStr(s_PostLoadFrame) + ": render done");
             }
             if (s_PostLoadFrame >= 0) { s_PostLoadFrame++; }
+
+            // Attribute occasional frame stutter without perturbing what is
+            // being measured: log only frames that actually ran long, and
+            // deliberately without Logger's fsync (an SD sync costs ~72ms here,
+            // which would manufacture the very stutter we are chasing).
+            if (m_pGame->GetGameState() == GameState_IngameRunning)
+            {
+                static unsigned int s_PrevCreated = 0;
+                static unsigned int s_PrevBlits = 0;
+                static unsigned long s_PrevBlitBytes = 0;
+                static bool s_StatsPrimed = false;
+
+                unsigned int liveTextures = 0, created = 0, blits = 0;
+                unsigned long liveBytes = 0, blitBytes = 0;
+                MMIYOO_GetRenderStats(&liveTextures, &liveBytes, &created, &blits, &blitBytes);
+
+                const uint32 frameMs = SDL_GetTicks() - now;
+                if (s_StatsPrimed && (frameMs > 45))
+                {
+                    SDL_Log("[SLOWFRAME] %u ms | new textures this frame: %u | blits: %u | staged: %lu kB | live: %u textures / %lu kB",
+                        frameMs,
+                        created - s_PrevCreated,
+                        blits - s_PrevBlits,
+                        (blitBytes - s_PrevBlitBytes) / 1024,
+                        liveTextures,
+                        liveBytes / 1024);
+                }
+                s_PrevCreated = created;
+                s_PrevBlits = blits;
+                s_PrevBlitBytes = blitBytes;
+                s_StatsPrimed = true;
+            }
 #endif
             
             //m_pGame->VRenderDiagnostics();
