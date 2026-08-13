@@ -60,6 +60,14 @@ public:
 protected:
     virtual bool VLoadGameDelegate(TiXmlElement* pLevelXmlElem, LevelData* pLevelData) { VPushElement(m_pScene); return true; }
 
+    // Lazily builds m_pIngameMenu on first actual use (Escape pressed during
+    // gameplay) instead of eagerly during level load. On Miyoo Mini
+    // (PROJECT_STATUS.md section 14) this was one more chunk of PCX/UI
+    // construction competing for memory at the tightest point of loading a
+    // level, for a menu most play sessions never even open. No-op by
+    // default; ClawHumanView overrides it.
+    virtual void EnsureIngameMenuInitialized() {}
+
     // Delegates
     void NewHUDElementDelegate(IEventDataPtr pEventData);
     void ScoreUpdatedDelegate(IEventDataPtr pEventData);

@@ -269,6 +269,18 @@ void ResourceCache::RegisterLoader(std::shared_ptr<IResourceLoader> loader)
     _resourceLoaderList.push_front(loader);
 }
 
+void ResourceCache::ReleaseResource(const std::string& name)
+{
+    Resource r(name);
+    auto findIt = _resourceMap.find(r.GetName());
+    if (findIt != _resourceMap.end())
+    {
+        SDL_Log("[TEXDBG] explicit release of resource '%s' refcount=%ld",
+            findIt->second->GetName().c_str(), (long)findIt->second.use_count());
+        Free(findIt->second);
+    }
+}
+
 std::shared_ptr<ResourceHandle> ResourceCache::GetHandle(Resource* r)
 {
     std::shared_ptr<ResourceHandle> handle(Find(r));

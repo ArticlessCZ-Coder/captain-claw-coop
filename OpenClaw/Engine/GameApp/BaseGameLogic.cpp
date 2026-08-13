@@ -234,7 +234,14 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     Logger::LogMemCheckpoint("VLoadGame: after LoadAndReturnWwd, before WwdToXml");
 
     TiXmlElement* pXmlLevelRoot = WwdToXml(pWwd, m_pCurrentLevel->GetLevelNumber());
-    Logger::LogMemCheckpoint("VLoadGame: after WwdToXml");
+#ifdef MIYOO_MINI
+    // pWwd is never touched again after this point - the raw WWD resource
+    // (its ResourceCache-managed buffer, "pWwd" is just a borrowed pointer
+    // into it) has no reason to keep sitting in the 16MB cache competing
+    // with the XML tree + 1500+ actors being created right after.
+    g_pApp->GetResourceCache()->ReleaseResource(xmlLevelResource);
+#endif
+    Logger::LogMemCheckpoint("VLoadGame: after WwdToXml + early WWD release");
     if (pXmlLevelRoot == NULL)
     {
         LOG_ERROR("Could not load level resource file: " + std::string(xmlLevelResource));
@@ -372,6 +379,19 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
         }
     }
     Logger::LogMemCheckpoint("VLoadGame: after actor creation loop");
+
+#ifdef MIYOO_MINI
+    // pXmlLevelRoot (and pLevelProperties, a child of it) are never read again
+    // after this point - HumanView::LoadGame()/VLoadGameDelegate() take a
+    // TiXmlElement* parameter but none of them actually dereference it (see
+    // PROJECT_STATUS.md section 14), and the only other use was the final
+    // SAFE_DELETE at the end of this function. That's a ~20MB verbose XML DOM
+    // tree (the whole level's tile grid + 1500+ actors, converted from the
+    // much smaller binary WWD) sitting in memory through HUD/scene setup for
+    // no reason. Free it now instead of at the end.
+    SAFE_DELETE(pXmlLevelRoot);
+    Logger::LogMemCheckpoint("VLoadGame: after early pXmlLevelRoot free");
+#endif
 
     // Load game save data
     const CheckpointSave* pCheckpointSave = m_pGameSaveMgr->GetCheckpointSave(

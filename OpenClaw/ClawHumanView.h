@@ -20,6 +20,9 @@ public:
 
     virtual bool VLoadGameDelegate(TiXmlElement* pLevelXmlElem, LevelData* pLevelData) override;
 
+protected:
+    virtual void EnsureIngameMenuInitialized() override;
+
 private:
     void RegisterAllDelegates();
     void RemoveAllDelegates();

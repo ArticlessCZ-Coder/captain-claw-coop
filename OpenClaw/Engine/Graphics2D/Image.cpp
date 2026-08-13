@@ -136,14 +136,16 @@ Image* Image::CreatePcxImage(char* rawBuffer, uint32_t size, SDL_Renderer* rende
 
     SDL_Texture* pTexture = NULL;
 
-// Disabled pending investigation: this path made the game crash with SIGKILL
-// before even reaching the menu (previously it always got there fine, even
-// with the "black text background" bug). Falls back to the always-known-good
-// SDL_CreateTextureFromSurface path below until root-caused. See
-// PROJECT_STATUS.md / sdl2-miyoo-src commit "Add MMIYOO_SetTextureColorKey"
-// for what this was trying to do (avoid the ARGB8888 memory-doubling
-// promotion SDL_CreateTextureFromSurface applies to colorkeyed surfaces).
-#if defined(MIYOO_MINI) && 0
+// Re-enabled (PROJECT_STATUS.md section 15): this previously crashed with
+// SIGKILL before reaching the menu, but that was back when the process was
+// already OOM-killing on unrelated unbounded/wasteful memory use (fixed in
+// sections 9-14 - ResourceCacheSize, wasteful preloads, early frees). Worth
+// retrying now that those are gone and we have watchdog + memory-checkpoint
+// diagnostics in place to root-cause a repeat failure instead of guessing.
+// Avoids the ARGB8888 memory-doubling promotion SDL_CreateTextureFromSurface
+// applies to any colorkeyed surface - most PCX sprites in this game use
+// colorkey transparency, so this should roughly halve sprite texture memory.
+#if defined(MIYOO_MINI) && 1
     if (useColorKey)
     {
         // SDL_CreateTextureFromSurface() promotes *any* surface with a colorkey

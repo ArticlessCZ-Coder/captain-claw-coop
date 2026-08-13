@@ -179,6 +179,16 @@ public:
 
     void Flush();
 
+    // Lets a caller drop a specific cached resource early once it knows the
+    // resource is done being used, instead of waiting for LRU pressure from
+    // unrelated later loads to evict it. Added for VLoadGame() on Miyoo Mini
+    // (PROJECT_STATUS.md section 13/14): the level's raw WWD data is only
+    // needed to build the XML actor tree and is never touched again, but
+    // nothing else forces it out of the 16MB cache while the (much larger)
+    // XML tree + 1500+ actor creations that follow are competing for the
+    // same tight memory budget.
+    void ReleaseResource(const std::string& name);
+
     bool IsUsingDevelopmentDirectories() { assert(_resourceFile != NULL); return _resourceFile->VIsUsingDevelopmentDIrectories(); }
 
     void MemoryHasBeenFreed(uint32 size);

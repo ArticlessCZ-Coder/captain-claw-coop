@@ -104,23 +104,36 @@ bool ClawHumanView::VLoadGameDelegate(TiXmlElement* pLevelXmlElem, LevelData* pL
     }
     Logger::LogMemCheckpoint("ClawHumanView::VLoadGameDelegate: after HUD Initialize");
 
+    // m_pIngameMenu (the pause menu) is built lazily on first Escape press
+    // during gameplay - see EnsureIngameMenuInitialized() below. Building it
+    // here used to be the last big chunk of PCX/UI construction squeezed in
+    // right at the tightest point of level loading on Miyoo Mini, for a menu
+    // most play sessions never open (PROJECT_STATUS.md section 14).
+    m_ScreenElements.push_back(m_pHUD);
+
+    return true;
+}
+
+void ClawHumanView::EnsureIngameMenuInitialized()
+{
+    if (m_pIngameMenu)
+    {
+        return;
+    }
+
     TiXmlElement* pXmlIngameMenuRoot = XmlResourceLoader::LoadAndReturnRootXmlElement("INGAME_MENU.XML");
     assert(pXmlIngameMenuRoot != NULL);
-    Logger::LogMemCheckpoint("ClawHumanView::VLoadGameDelegate: after loading INGAME_MENU.XML");
 
     m_pIngameMenu.reset(new ScreenElementMenu(g_pApp->GetRenderer()));
     if (!m_pIngameMenu->Initialize(pXmlIngameMenuRoot))
     {
         LOG_ERROR("Failed to create in-game Menu");
-        return false;
+        m_pIngameMenu.reset();
+        return;
     }
-    Logger::LogMemCheckpoint("ClawHumanView::VLoadGameDelegate: after ingame menu Initialize");
 
-    m_ScreenElements.push_back(m_pHUD);
     m_ScreenElements.push_back(m_pIngameMenu);
     m_pIngameMenu->VSetVisible(false);
-
-    return true;
 }
 
 //=====================================================================================================================
