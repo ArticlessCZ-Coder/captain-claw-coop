@@ -275,7 +275,11 @@ bool ActorRenderComponent::VDelegateInit(TiXmlElement* pXmlData)
     }
 
     // Hacky. Rebuild image names which dont have "frame" in it after initialization
-    if (m_ImageMap.begin()->first.find("frame") == std::string::npos)
+    // m_ImageMap can be empty here for an invisible actor with no images (see the
+    // m_IsVisible branch above, which only guards the *visible* empty-map case) —
+    // m_ImageMap.begin() on an empty map is UB (silent hang observed on Miyoo Mini,
+    // no crash), so skip the rename pass entirely when there's nothing to rename.
+    if (!m_ImageMap.empty() && m_ImageMap.begin()->first.find("frame") == std::string::npos)
     {
         ImageMap normalizedImageMap;
         int currImageIdx = 1;
