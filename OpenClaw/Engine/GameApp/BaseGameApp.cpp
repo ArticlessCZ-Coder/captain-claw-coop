@@ -801,11 +801,22 @@ bool BaseGameApp::InitializeDisplay(GameOptions& gameOptions)
 
     m_WindowSize.Set(gameOptions.windowWidth, gameOptions.windowHeight);
 
+#ifdef MIYOO_MINI
+    // The device's "mmiyoo" SDL2_render backend is a hand-written stub for a
+    // single fullscreen framebuffer (10-texture cap, no fill-rect/geometry/
+    // rotated-blit support — see SDL_render_mmiyoo.c). SDL_RENDERER_ACCELERATED
+    // picks it (or opengles2, which draws into an EGL surface that never
+    // reaches the SigmaStar compositor) and OpenClaw silently renders nothing.
+    // The software renderer has no texture cap and presents through the
+    // "mmiyoo" video driver's window-framebuffer path, which does work.
+    uint32 rendererFlags = SDL_RENDERER_SOFTWARE;
+#else
     uint32 rendererFlags = SDL_RENDERER_ACCELERATED;
     if (gameOptions.useVerticalSync)
     {
         rendererFlags |= SDL_RENDERER_PRESENTVSYNC;
     }
+#endif
 
     m_pRenderer = SDL_CreateRenderer(m_pWindow, -1, rendererFlags);
     if (m_pRenderer == NULL)
