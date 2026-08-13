@@ -196,8 +196,19 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     float lastProgress = 0.0f;
 
     // Preload level resources
+#if !(defined(MIYOO_MINI))
+    // Same wasteful pattern as the menu's /CLAW/*, /GAME/*, /STATES/* preload
+    // removed in BaseGameApp::Initialize (see PROJECT_STATUS.md section 10):
+    // decodes far more than the 16MB ResourceCacheSize can hold at once (a
+    // full level's worth of actor sprites/sounds), most of it gets evicted
+    // again before ever being used, and the transient churn cost ~27MB of
+    // permanent RSS high-water mark in testing. The actor creation loop
+    // below already lazy-loads each actor's own resources on demand via
+    // ResourceCache::GetHandle() - nothing here is actually needed early.
     std::string levelPath = "/LEVEL" + ToStr(m_pCurrentLevel->GetLevelNumber()) + "/*";
     g_pApp->GetResourceCache()->Preload(levelPath, NULL);
+#endif
+    Logger::LogMemCheckpoint("VLoadGame: after level Preload (skipped on MIYOO_MINI)");
 
     // ============== LOADING SCREEN RENDERING ==============
 
@@ -217,10 +228,13 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
 
     // ============== LEVEL LOADING ==============
 
+    Logger::LogMemCheckpoint("VLoadGame: before LoadAndReturnWwd");
     WapWwd* pWwd = WwdResourceLoader::LoadAndReturnWwd(xmlLevelResource);
     assert(pWwd != NULL);
+    Logger::LogMemCheckpoint("VLoadGame: after LoadAndReturnWwd, before WwdToXml");
 
     TiXmlElement* pXmlLevelRoot = WwdToXml(pWwd, m_pCurrentLevel->GetLevelNumber());
+    Logger::LogMemCheckpoint("VLoadGame: after WwdToXml");
     if (pXmlLevelRoot == NULL)
     {
         LOG_ERROR("Could not load level resource file: " + std::string(xmlLevelResource));
@@ -318,11 +332,18 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     std::replace(palettePath.begin(), palettePath.end(), '\\', '/');
     g_pApp->SetCurrentPalette(PalResourceLoader::LoadAndReturnPal(palettePath.c_str()));
 
+    Logger::LogMemCheckpoint("VLoadGame: before actor creation loop, numActors=" + ToStr(numActors));
+
     uint32 clawId = -1;
-    for (TiXmlElement* pActorElem = pXmlLevelRoot->FirstChildElement("Actor"); 
+    int actorIdx = 0;
+    for (TiXmlElement* pActorElem = pXmlLevelRoot->FirstChildElement("Actor");
         pActorElem != NULL;
-        pActorElem = pActorElem->NextSiblingElement("Actor"))
+        pActorElem = pActorElem->NextSiblingElement("Actor"), actorIdx++)
     {
+        if ((actorIdx % 100) == 0)
+        {
+            Logger::LogMemCheckpoint("VLoadGame: actor " + ToStr(actorIdx) + "/" + ToStr(numActors));
+        }
         //LOG("Creating actor: " + std::string(pActorElem->Attribute("Type")));
         //if (std::string(pActorElem->Attribute("Type")) != "Plane") break;
         StrongActorPtr pActor = VCreateActor(pActorElem, NULL);
@@ -350,6 +371,7 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
             lastProgress = loadingProgress;
         }
     }
+    Logger::LogMemCheckpoint("VLoadGame: after actor creation loop");
 
     // Load game save data
     const CheckpointSave* pCheckpointSave = m_pGameSaveMgr->GetCheckpointSave(
@@ -400,6 +422,7 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     }
 
     // Notify all human views
+    Logger::LogMemCheckpoint("VLoadGame: before HumanView::LoadGame");
     for (auto pGameView : m_GameViews)
     {
         if (pGameView->VGetType() == GameView_Human)
@@ -408,8 +431,9 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
             pHumanView->LoadGame(pXmlLevelRoot, m_pCurrentLevel.get());
         }
     }
+    Logger::LogMemCheckpoint("VLoadGame: after HumanView::LoadGame");
 
-    loadingProgress = 100.0f;   
+    loadingProgress = 100.0f;
     RenderLoadingScreen(pBackgroundImage, backgroundRect, scale, loadingProgress);
 
     LOG("Level loaded !");

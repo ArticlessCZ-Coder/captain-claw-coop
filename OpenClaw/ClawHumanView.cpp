@@ -90,19 +90,23 @@ void ClawHumanView::VSetControlledActor(uint32 actorId)
 
 bool ClawHumanView::VLoadGameDelegate(TiXmlElement* pLevelXmlElem, LevelData* pLevelData)
 {
+    Logger::LogMemCheckpoint("ClawHumanView::VLoadGameDelegate: start");
     if (!HumanView::VLoadGameDelegate(pLevelXmlElem, pLevelData))
     {
         return false;
     }
+    Logger::LogMemCheckpoint("ClawHumanView::VLoadGameDelegate: after base (SortSceneNodesByZCoord)");
 
     if (!m_pHUD->Initialize(g_pApp->GetRenderer(), m_pCamera))
     {
         LOG_ERROR("Failed to create in-game HUD");
         return false;
     }
+    Logger::LogMemCheckpoint("ClawHumanView::VLoadGameDelegate: after HUD Initialize");
 
     TiXmlElement* pXmlIngameMenuRoot = XmlResourceLoader::LoadAndReturnRootXmlElement("INGAME_MENU.XML");
     assert(pXmlIngameMenuRoot != NULL);
+    Logger::LogMemCheckpoint("ClawHumanView::VLoadGameDelegate: after loading INGAME_MENU.XML");
 
     m_pIngameMenu.reset(new ScreenElementMenu(g_pApp->GetRenderer()));
     if (!m_pIngameMenu->Initialize(pXmlIngameMenuRoot))
@@ -110,6 +114,7 @@ bool ClawHumanView::VLoadGameDelegate(TiXmlElement* pLevelXmlElem, LevelData* pL
         LOG_ERROR("Failed to create in-game Menu");
         return false;
     }
+    Logger::LogMemCheckpoint("ClawHumanView::VLoadGameDelegate: after ingame menu Initialize");
 
     m_ScreenElements.push_back(m_pHUD);
     m_ScreenElements.push_back(m_pIngameMenu);

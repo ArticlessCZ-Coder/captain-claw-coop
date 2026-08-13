@@ -28,6 +28,37 @@
 #include <emscripten.h>
 #endif
 
+#ifdef MIYOO_MINI
+// Investigating an intermittent freeze on Miyoo Mini (PROJECT_STATUS.md
+// section 12) that looks device-level (same build sometimes runs fine,
+// sometimes hangs at the exact same point) rather than a deterministic code
+// bug. If the main thread ever genuinely deadlocks or blocks forever in a
+// syscall, the render-frame counters we already log stop advancing but
+// nothing tells us *why* - this watchdog runs on its own thread so it keeps
+// writing to log.txt even if the main thread is completely stuck, showing
+// exactly when the stall started and how long it has lasted.
+static SDL_atomic_t g_LastLoopTickMs = { 0 };
+
+static int SDLCALL WatchdogThreadFn(void* /*data*/)
+{
+    while (true)
+    {
+        SDL_Delay(2000);
+
+        Sint32 lastTick = SDL_AtomicGet(&g_LastLoopTickMs);
+        Uint32 now = SDL_GetTicks();
+        Uint32 stallMs = now - (Uint32)lastTick;
+
+        if (lastTick != 0 && stallMs > 3000)
+        {
+            SDL_Log("[WATCHDOG] main loop has not ticked in %u ms (last tick at %d ms, now %u ms)",
+                stallMs, lastTick, now);
+        }
+    }
+    return 0;
+}
+#endif
+
 TiXmlElement* CreateDefaultDisplayConfig();
 TiXmlElement* CreateDefaultAudioConfig();
 TiXmlElement* CreateDefaultFontConfig();
@@ -212,6 +243,10 @@ void BaseGameApp::StepLoop() {
     Touch_Event touchEvent;
     static int consecutiveLagSpikes = 0;
 
+#ifdef MIYOO_MINI
+    SDL_AtomicSet(&g_LastLoopTickMs, (Sint32)SDL_GetTicks());
+#endif
+
     if (m_IsRunning)
     {
         //PROFILE_CPU("MAINLOOP");
@@ -289,6 +324,10 @@ void Loop(void *instance) {
 
 int32 BaseGameApp::Run()
 {
+#ifdef MIYOO_MINI
+    SDL_CreateThread(WatchdogThreadFn, "Watchdog", NULL);
+#endif
+
     // Some systems (like web browsers) does not support infinite loops.
     // We need to return control after each loop steps.
 #ifdef __EMSCRIPTEN__
