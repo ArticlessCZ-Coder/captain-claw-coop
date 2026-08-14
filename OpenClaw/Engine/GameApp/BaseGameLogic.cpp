@@ -418,6 +418,31 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     // and inspect the corruption directly on real hardware, since guessing at
     // the mechanism has cost two false starts already.
 
+#ifdef MIYOO_MINI
+    // Sounds only, deliberately: both corrupting attempts above warmed images
+    // as well, and the corruption is in texture *content* - a WAV never creates
+    // a texture, so this subset cannot reproduce it. It is also where the worst
+    // hitches are. Measured with [SLOWFRAME]/[INGAME LOAD]: every large stall
+    // in gameplay lands in the update phase (79% of all slow-frame time, render
+    // stays flat at ~25ms) and coincides with a cache miss - and the biggest
+    // misses by far are trigger/ambient WAVs at ~100kB each, read off the SD
+    // card in the middle of a frame the first time a door opens or an enemy
+    // speaks. 53 of the 132 mid-level loads in one session were sounds.
+    {
+        const uint32 warmupStartMs = SDL_GetTicks();
+        ResourceCache* pResourceCache = g_pApp->GetResourceCache().get();
+
+        const std::string levelSounds = "/LEVEL" + ToStr(m_pCurrentLevel->GetLevelNumber()) + "/SOUNDS/*";
+        int32 warmedBytes = 0;
+        warmedBytes += pResourceCache->Preload("/GAME/SOUNDS/*", NULL);
+        warmedBytes += pResourceCache->Preload("/CLAW/SOUNDS/*", NULL);
+        warmedBytes += pResourceCache->Preload(levelSounds, NULL);
+
+        LOG("[WARMUP] sounds: " + ToStr(warmedBytes) + " resources in " +
+            ToStr(SDL_GetTicks() - warmupStartMs) + " ms");
+    }
+#endif
+
     uint32 clawId = -1;
     int actorIdx = 0;
     TiXmlElement* pActorElem = pXmlLevelRoot->FirstChildElement("Actor");
