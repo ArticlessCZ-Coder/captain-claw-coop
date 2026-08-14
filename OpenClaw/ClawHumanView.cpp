@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include "ClawHumanView.h"
 #include "ClawGameLogic.h"
 #include "ActorController.h"
@@ -119,6 +121,24 @@ void ClawHumanView::EnsureIngameMenuInitialized()
 {
     if (m_pIngameMenu)
     {
+        // The menu object outlives a level transition, but its place in
+        // m_ScreenElements does not: LoadScoreScreen, LoadGameDelegate and
+        // RequestResetLevelDelegate all clear that list without touching
+        // m_pIngameMenu (unlike EnterMenuDelegate, which resets both). The
+        // pointer being non-null then made this function a no-op, so from the
+        // second level on the menu existed but was in no list - it still paused
+        // the game when shown, and was never rendered nor offered any input.
+        // That is the "pause menu opens into a frozen, unresponsive game on
+        // level 2" report. Rebuilding it here would cost the ~5s the menu takes
+        // to build; putting the same object back costs nothing.
+        if (std::find(m_ScreenElements.begin(), m_ScreenElements.end(), m_pIngameMenu) ==
+            m_ScreenElements.end())
+        {
+            LOG("[MENU] in-game menu was dropped from the screen element list (level transition), re-adding");
+            m_ScreenElements.push_back(m_pIngameMenu);
+            m_pIngameMenu->VSetVisible(false);
+        }
+
         return;
     }
 
