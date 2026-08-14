@@ -198,6 +198,37 @@ void RenderLoadingScreen(shared_ptr<Image> pBackground, SDL_Rect& renderRect, Po
         SDL_RenderCopy(pRenderer, s_pRemainingProgressBar, &remainingSrcRect, &remainingProgressBarRect);
     }
 
+    // Port credit, rendered once into a cached texture and then just blitted -
+    // this function runs ~85 times per load and TTF rasterisation is far too
+    // expensive to repeat on each of them.
+    static SDL_Texture* s_pCreditTexture = NULL;
+    static SDL_Rect s_CreditRect = { 0, 0, 0, 0 };
+    static bool s_CreditTried = false;
+
+    if (!s_CreditTried)
+    {
+        s_CreditTried = true;
+        if (TTF_Font* pFont = g_pApp->GetConsoleFont())
+        {
+            SDL_Color creditColor = { 255, 255, 255, 255 };
+            if (SDL_Surface* pCreditSurface = TTF_RenderText_Blended(pFont, "Ported by ArticlessCZ", creditColor))
+            {
+                s_pCreditTexture = SDL_CreateTextureFromSurface(pRenderer, pCreditSurface);
+                s_CreditRect.w = pCreditSurface->w;
+                s_CreditRect.h = pCreditSurface->h;
+                SDL_FreeSurface(pCreditSurface);
+            }
+        }
+    }
+
+    if (s_pCreditTexture)
+    {
+        // Centred just below the progress bar.
+        s_CreditRect.x = (renderRect.w - s_CreditRect.w) / 2;
+        s_CreditRect.y = totalProgressBarRect.y + progressHeight + (int)(10 * scale.y);
+        SDL_RenderCopy(pRenderer, s_pCreditTexture, NULL, &s_CreditRect);
+    }
+
     Util::RenderForcePresent(pRenderer);
 }
 
@@ -209,20 +240,12 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     // Stop all audio
     g_pApp->GetAudio()->StopAllSounds();
 
-#ifdef MIYOO_MINI
-    // Free the main menu before (not after) the level load - see
-    // HumanView::ReleaseMenu(). Doing it here rather than in
-    // HumanView::LoadGame() matters: LoadGame() only runs once every actor is
-    // already built, which is far past the memory peak this is meant to relieve.
-    for (auto pGameView : m_GameViews)
-    {
-        if (pGameView->VGetType() == GameView_Human)
-        {
-            static_pointer_cast<HumanView>(pGameView)->ReleaseMenu();
-        }
-    }
-    Logger::LogMemCheckpoint("VLoadGame: after ReleaseMenu");
-#endif
+    // The main menu is deliberately NOT released here any more. Freeing it
+    // saved 4.7MB during the load, which mattered when the load was peaking
+    // against the 100MB limit - but it now peaks at 79MB, and the cost of
+    // rebuilding the menu landed somewhere much worse: every return to the
+    // main menu (including running out of lives) froze for several seconds
+    // while its ~154 textures were decoded again from scratch.
 
     m_pPhysics.reset(CreateClawPhysics());
 
