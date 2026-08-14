@@ -392,37 +392,19 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     std::replace(palettePath.begin(), palettePath.end(), '\\', '/');
     g_pApp->SetCurrentPalette(PalResourceLoader::LoadAndReturnPal(palettePath.c_str()));
 
-#ifdef MIYOO_MINI
-    // Tracing what a cache miss pulled in mid-gameplay (see PROJECT_STATUS.md)
-    // named exactly what was actually causing mid-game stutter: not sprites
-    // for actors placed in the level (those are already covered by the
-    // per-actor creation below), but small, level-agnostic effects nothing in
-    // the level XML references directly - hit sparks,
-    // pickup points, damage numbers, explosion frames - only ever pulled in
-    // the first time they are triggered by gameplay, from the SD card, mid-
-    // frame. Every one of them is a few hundred bytes to a few tens of KB, so
-    // warming the handful of directories they live in costs a fraction of a
-    // second here rather than a multi-hundred-millisecond hitch later. This is
-    // deliberately narrow - the wholesale /GAME/*, /CLAW/*, /LEVELn/* preloads
-    // removed earlier in this file pulled in far more than this and were the
-    // actual cause of the swap thrashing that made loading take minutes.
-    {
-        ResourceCache* pOriginalCache = g_pApp->GetResourceCache().get();
-        pOriginalCache->Preload("/GAME/SOUNDS/*", NULL);
-        pOriginalCache->Preload("/GAME/IMAGES/EXPLOS/*", NULL);
-        pOriginalCache->Preload("/GAME/IMAGES/POINTS/*", NULL);
-        pOriginalCache->Preload("/GAME/IMAGES/ENEMYHIT/*", NULL);
-        pOriginalCache->Preload("/GAME/IMAGES/CLAWHIT/*", NULL);
-        pOriginalCache->Preload("/GAME/IMAGES/BULLETS/*", NULL);
-        pOriginalCache->Preload("/GAME/IMAGES/INTERFACE/SMALLNUMBERS/*", NULL);
-        pOriginalCache->Preload("/GAME/IMAGES/INTERFACE/SCORENUMBERS/*", NULL);
-        pOriginalCache->Preload("/GAME/IMAGES/INTERFACE/HEALTHNUMBERS/*", NULL);
-        pOriginalCache->Preload("/CLAW/SOUNDS/*", NULL);
-
-        std::string levelSoundsPath = "/LEVEL" + ToStr(m_pCurrentLevel->GetLevelNumber()) + "/SOUNDS/*";
-        pOriginalCache->Preload(levelSoundsPath, NULL);
-    }
-#endif
+    // NOTE: a targeted preload of small effect/sound directories (hit sparks,
+    // pickup points, damage numbers, explosion frames, level trigger sounds)
+    // was tried here to warm up the ~78 remaining mid-gameplay stutters
+    // identified via [INGAME LOAD] tracing. Bisected on-device (screenshot:
+    // static-like noise over otherwise correctly shaped/positioned tiles and
+    // sprites) to be the cause of a real texture-content corruption bug -
+    // confirmed twice, once reverting the whole commit and once reverting
+    // only this block while keeping everything else from it (the EnemyAI
+    // null-deref fixes). The exact mechanism was not root-caused - PID images
+    // preload as raw bytes only (PidResourceLoader::VUseRawFile()==true,
+    // VLoadResource() is a no-op, so this shouldn't itself create textures),
+    // so whatever the real interaction is, it wasn't obvious from the loader
+    // code. Left out rather than re-attempted blind.
 
     uint32 clawId = -1;
     int actorIdx = 0;
