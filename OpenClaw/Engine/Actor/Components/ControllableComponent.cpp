@@ -1021,7 +1021,19 @@ void ClawControllableComponent::VOnHealthBelowZero(DamageType damageType, int so
     IEventMgr::Get()->VQueueEvent(IEventDataPtr(new EventData_Claw_Health_Below_Zero(m_pOwner->GetGUID())));
 
     // TODO: Track how exactly claw died
-    if (m_pClawAnimationComponent->GetCurrentAnimationName() != "spikedeath")
+    //
+    // This used to be conditional on the current animation not already being
+    // "spikedeath", which is a fragile way to ask "am I already dying?" and had
+    // a nasty failure mode: nothing resets the animation name when Claw
+    // respawns, so a later death-tile hit could find "spikedeath" still set,
+    // skip this whole block, and therefore never set ClawState_Dying, never
+    // play the animation and never let it loop. The loop is what fires
+    // EventData_Claw_Died, so the death simply never completed - Claw stayed
+    // fully controllable, standing on spikes, and the game-over that should
+    // have followed his last life never happened.
+    //
+    // "Am I already dying?" is exactly what the m_State check at the top of
+    // this function already answers, so just do the work unconditionally here.
     {
         m_pClawAnimationComponent->SetAnimation("spikedeath");
         m_pPhysicsComponent->SetGravityScale(0.0f);

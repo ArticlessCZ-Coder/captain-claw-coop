@@ -270,6 +270,29 @@ void BaseGameApp::StepLoop() {
         }
         consecutiveLagSpikes = 0;
 
+#ifdef MIYOO_MINI
+        // Anything under a second was passed to the game and to Box2D verbatim,
+        // so a 500ms hitch advanced the world by 500ms in a single step. Two
+        // symptoms came out of that, both reported from play testing:
+        //
+        //  - the world visibly "catches up" after a stall, snapping forward
+        //    like a released rubber band;
+        //  - actors move their whole half-second of travel between two
+        //    collision checks, so they pass straight through floors and walls
+        //    and land on death tiles - enemies dying off screen, audibly, for
+        //    no reason the player can see.
+        //
+        // Cap the step instead. Past this point the world simply runs slower
+        // than real time for a moment, which is far less disruptive than
+        // teleporting, and never hands the physics a step big enough to tunnel
+        // through a 64px tile.
+        const uint32 kMaxStepMs = 66;
+        if (elapsedTime > kMaxStepMs)
+        {
+            elapsedTime = kMaxStepMs;
+        }
+#endif
+
         // Handle all input events
         while (SDL_PollEvent(&event))
         {
