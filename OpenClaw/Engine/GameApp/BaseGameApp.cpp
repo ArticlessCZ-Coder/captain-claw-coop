@@ -24,6 +24,41 @@
 
 #include <cctype>
 
+#ifdef MIYOO_MINI
+#include <unistd.h>   // alarm() - watchdog on a hanging shutdown
+#endif
+
+#ifdef MIYOO_MINI
+// Tells "the game is frozen" apart from "the game is running but drawing
+// nothing", which look identical on the device: the panel keeps showing the
+// last frame either way. One atomic store per frame, and the thread only ever
+// writes to the log when the loop has actually stopped ticking - it costs
+// nothing while things are fine, unlike the per-frame stat logging that had to
+// be removed for measuring itself.
+static SDL_atomic_t g_LastLoopTickMs;
+
+static int WatchdogThreadFn(void* /*pData*/)
+{
+    uint32 lastReportedTick = 0;
+
+    while (true)
+    {
+        SDL_Delay(2000);
+
+        uint32 lastTick = (uint32)SDL_AtomicGet(&g_LastLoopTickMs);
+        uint32 stalledFor = SDL_GetTicks() - lastTick;
+
+        if (stalledFor > 3000 && lastTick != lastReportedTick)
+        {
+            LOG_ERROR("[WATCHDOG] main loop has not ticked in " + ToStr(stalledFor) + " ms");
+            lastReportedTick = lastTick;
+        }
+    }
+
+    return 0;
+}
+#endif
+
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
@@ -107,6 +142,11 @@ bool BaseGameApp::Initialize(int argc, char** argv)
 
     m_IsRunning = true;
 
+#ifdef MIYOO_MINI
+    SDL_AtomicSet(&g_LastLoopTickMs, (int)SDL_GetTicks());
+    SDL_CreateThread(WatchdogThreadFn, "watchdog", NULL);
+#endif
+
     return true;
 }
 
@@ -114,19 +154,37 @@ void BaseGameApp::Terminate()
 {
     LOG("Terminating...");
 
+#ifdef MIYOO_MINI
+    // A shutdown that hangs leaves the handheld showing a frozen game with no
+    // way out but pulling the power - observed once already. Nothing here is
+    // worth waiting 15 seconds for, and SIGALRM's default action ends the
+    // process, so a stuck teardown becomes exit code 142 in the log instead of
+    // a dead device. Deliberately not caught by the crash handler: the point is
+    // to die, and the log already says where we got to.
+    alarm(15);
+#endif
+
     RemoveAllDelegates();
 
     SAFE_DELETE(m_pGame);
-    SDL_DestroyRenderer(m_pRenderer);
-    SDL_DestroyWindow(m_pWindow);
-    SAFE_DELETE(m_pAudio);
-    SAFE_DELETE(m_pTouchManager);
-    SAFE_DELETE(m_pEventMgr);
+
+    // Everything that owns an SDL_Texture has to go before the renderer does.
+    // The resource cache used to be freed after it, so every cached Image ran
+    // SDL_DestroyTexture on a texture the renderer had already destroyed - 887
+    // of them in one observed shutdown, each printing two lines to the log on
+    // the SD card. Harmless individually, but it is a use-after-free and it
+    // makes quitting take visibly long.
     SAFE_DELETE(m_pResourceMgr);
     if (m_pConsoleFont) {
         TTF_CloseFont(m_pConsoleFont);
         m_pConsoleFont = nullptr;
     }
+
+    SDL_DestroyRenderer(m_pRenderer);
+    SDL_DestroyWindow(m_pWindow);
+    SAFE_DELETE(m_pAudio);
+    SAFE_DELETE(m_pTouchManager);
+    SAFE_DELETE(m_pEventMgr);
 
     for (auto &actorProto : m_ActorXmlPrototypeMap) {
         delete actorProto.second;
@@ -200,8 +258,14 @@ bool BaseGameApp::VPerformStartupTests()
     return bTestsOk;
 }
 
+
 void BaseGameApp::StepLoop() {
     static uint32 lastTime = SDL_GetTicks();
+
+#ifdef MIYOO_MINI
+    SDL_AtomicSet(&g_LastLoopTickMs, (int)SDL_GetTicks());
+#endif
+
     SDL_Event event;
     Touch_Event touchEvent;
     static int consecutiveLagSpikes = 0;

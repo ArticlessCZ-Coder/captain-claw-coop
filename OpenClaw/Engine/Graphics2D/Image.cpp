@@ -102,7 +102,15 @@ SDL_Texture* Image::GetTextureFromPid(WapPid* pid, SDL_Renderer* renderer)
     }
 
     SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, surface);
-    assert(texture != NULL);
+    if (texture == NULL)
+    {
+        // Release drops the assert this used to rely on, so a sprite that failed
+        // to upload became a null texture handed to the renderer every frame -
+        // SDL logs "Invalid texture" with no hint of which image or why. Say
+        // both, once per failure, and let the caller fail properly.
+        LOG_ERROR("Failed to create texture from PID image (" +
+            ToStr(width) + "x" + ToStr(height) + "): " + std::string(SDL_GetError()));
+    }
 
     SDL_FreeSurface(surface);
 

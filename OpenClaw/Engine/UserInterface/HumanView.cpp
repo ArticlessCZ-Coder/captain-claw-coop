@@ -166,6 +166,17 @@ bool HumanView::VOnEvent(SDL_Event& evt)
                 {
                     EnsureIngameMenuInitialized();
 
+#ifdef MIYOO_MINI
+                    // Once the menu was asked for but never appeared, with the
+                    // game frozen behind it. Nothing in the log said whether the
+                    // menu had been built, whether it was told to show, or
+                    // whether it drew - one line on a keypress answers the first
+                    // two, and rules out the input path entirely.
+                    LOG("[MENU] pause pressed, menu " +
+                        std::string(m_pIngameMenu ? "exists" : "MISSING") + ", visible " +
+                        std::string((m_pIngameMenu && m_pIngameMenu->VIsVisible()) ? "yes" : "no"));
+#endif
+
                     if (m_pIngameMenu && !m_pIngameMenu->VIsVisible())
                     {
                         m_pIngameMenu->VSetVisible(true);
@@ -1047,33 +1058,43 @@ void DeathFadeInOutProcess::VRender(uint32 msDiff)
         fadeSpeed = &m_FadeOutSpeed;
     }
 
-    // Left -> right rect
+    // The fade starts and ends with rects of zero width/height. SDL_CreateTexture
+    // rejects those ("Texture dimensions can't be 0"), so the copies below used
+    // to be handed a NULL texture on every frame at each end of the fade - two
+    // logged errors per rect per frame, for something that draws nothing anyway.
+    struct FadeRect
+    {
+        SDL_Rect rect;
+        SDL_Texture* pTexture;
+    };
+
     int currentWidth = (int)((double)referenceTime * fadeSpeed->x);
-    //LOG("Current width: " + ToStr(currentWidth));
-    SDL_Rect leftRect = { 0, 0, currentWidth, (int)windowSize.y };
-    SDL_Texture* pLeftRectTexture = Util::CreateSDLTextureRect(leftRect.w, leftRect.h, COLOR_BLACK, pRenderer);
-    SDL_RenderCopy(pRenderer, pLeftRectTexture, NULL, &leftRect);
-
-    // Right -> left rect
-    SDL_Rect rightRect = { (int)windowSize.x - currentWidth , 0, currentWidth, (int)windowSize.y };
-    SDL_Texture* pRightRectTexture = Util::CreateSDLTextureRect(rightRect.w, rightRect.h, COLOR_BLACK, pRenderer);
-    SDL_RenderCopy(pRenderer, pRightRectTexture, NULL, &rightRect);
-
     int currentHeight = (int)((double)referenceTime * fadeSpeed->y);
-    // Top -> Down
-    SDL_Rect topRect = { 0, 0, (int)windowSize.x, currentHeight };
-    SDL_Texture* pTopTexture = Util::CreateSDLTextureRect(topRect.w, topRect.h, COLOR_BLACK, pRenderer);
-    SDL_RenderCopy(pRenderer, pTopTexture, NULL, &topRect);
 
-    // Down -> Top
-    SDL_Rect bottomRect = { 0, (int)windowSize.y - currentHeight, (int)windowSize.x, currentHeight };
-    SDL_Texture* pBottomTexture = Util::CreateSDLTextureRect(bottomRect.w, bottomRect.h, COLOR_BLACK, pRenderer);
-    SDL_RenderCopy(pRenderer, pBottomTexture, NULL, &bottomRect);
+    FadeRect fadeRects[] =
+    {
+        // Left -> right, right -> left, top -> down, down -> top
+        { { 0, 0, currentWidth, (int)windowSize.y }, NULL },
+        { { (int)windowSize.x - currentWidth, 0, currentWidth, (int)windowSize.y }, NULL },
+        { { 0, 0, (int)windowSize.x, currentHeight }, NULL },
+        { { 0, (int)windowSize.y - currentHeight, (int)windowSize.x, currentHeight }, NULL },
+    };
 
-    SDL_DestroyTexture(pLeftRectTexture);
-    SDL_DestroyTexture(pRightRectTexture);
-    SDL_DestroyTexture(pTopTexture);
-    SDL_DestroyTexture(pBottomTexture);
+    for (FadeRect &fadeRect : fadeRects)
+    {
+        if (fadeRect.rect.w <= 0 || fadeRect.rect.h <= 0)
+        {
+            continue;
+        }
+
+        fadeRect.pTexture = Util::CreateSDLTextureRect(fadeRect.rect.w, fadeRect.rect.h, COLOR_BLACK, pRenderer);
+        SDL_RenderCopy(pRenderer, fadeRect.pTexture, NULL, &fadeRect.rect);
+    }
+
+    for (FadeRect &fadeRect : fadeRects)
+    {
+        SDL_DestroyTexture(fadeRect.pTexture);
+    }
 
     Util::RenderForcePresent(pRenderer);
 }
