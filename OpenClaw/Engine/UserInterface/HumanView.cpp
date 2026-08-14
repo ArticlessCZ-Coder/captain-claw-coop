@@ -180,18 +180,28 @@ bool HumanView::VOnEvent(SDL_Event& evt)
         {
             if (evt.key.repeat == 0)
             {
-                if (SDL_GetScancodeFromKey(evt.key.keysym.sym) == SDL_SCANCODE_ESCAPE &&
+                const SDL_Scancode scancode = SDL_GetScancodeFromKey(evt.key.keysym.sym);
+                bool bPauseKey = (scancode == SDL_SCANCODE_ESCAPE);
+#ifdef MIYOO_MINI
+                // The pause menu was reachable only by Escape, and no button on
+                // this handheld produces one (START sends Return - see the key
+                // table in sdl2-miyoo-src's SDL_event_mmiyoo.c). That left the
+                // menu, and with it "End game", completely unreachable: once in
+                // a level there was no way back out short of pulling the power.
+                // START is the conventional pause button anyway, and the engine
+                // does not bind Return to anything during gameplay.
+                bPauseKey = bPauseKey || (scancode == SDL_SCANCODE_RETURN);
+#endif
+                if (bPauseKey &&
                     g_pApp->GetGameLogic()->GetGameState() == GameState_IngameRunning)
                 {
                     EnsureIngameMenuInitialized();
-                }
-                if (SDL_GetScancodeFromKey(evt.key.keysym.sym) == SDL_SCANCODE_ESCAPE &&
-                    g_pApp->GetGameLogic()->GetGameState() == GameState_IngameRunning &&
-                    m_pIngameMenu &&
-                    !m_pIngameMenu->VIsVisible())
-                {
-                    m_pIngameMenu->VSetVisible(true);
-                    return true;
+
+                    if (m_pIngameMenu && !m_pIngameMenu->VIsVisible())
+                    {
+                        m_pIngameMenu->VSetVisible(true);
+                        return true;
+                    }
                 }
 
                 return m_pKeyboardHandler->VOnKeyDown(evt.key.keysym.sym);
