@@ -1424,9 +1424,13 @@ bool DuckRangedAttackAIStateComponent::VCanEnter()
         MakeStrongPtr(pClosestEnemy->GetComponent<ClawControllableComponent>(ClawControllableComponent::g_Name));
     if (pClawComponent == nullptr)
     {
+        // Was assert-only (compiles out in this Release build), then
+        // unconditionally dereferenced below - the closest hostile actor is
+        // not always Claw (e.g. around his death/respawn), and that hit a null
+        // deref crash during play testing.
         LOG("Closest enemy name: " + pClosestEnemy->GetName());
+        return false;
     }
-    assert(pClawComponent != nullptr);
 
     if (pClawComponent->IsDucking())
     {

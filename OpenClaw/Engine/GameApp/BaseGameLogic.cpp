@@ -396,6 +396,39 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     std::replace(palettePath.begin(), palettePath.end(), '\\', '/');
     g_pApp->SetCurrentPalette(PalResourceLoader::LoadAndReturnPal(palettePath.c_str()));
 
+#ifdef MIYOO_MINI
+    // [INGAME LOAD] tracing (added when hunting the level-load memory problem,
+    // see PROJECT_STATUS.md) named exactly what was actually causing mid-game
+    // stutter: not sprites for actors placed in the level (those are already
+    // covered by the per-actor creation below), but small, level-agnostic
+    // effects nothing in the level XML references directly - hit sparks,
+    // pickup points, damage numbers, explosion frames - only ever pulled in
+    // the first time they are triggered by gameplay, from the SD card, mid-
+    // frame. Every one of them is a few hundred bytes to a few tens of KB, so
+    // warming the handful of directories they live in costs a fraction of a
+    // second here rather than a multi-hundred-millisecond hitch later. This is
+    // deliberately narrow - the wholesale /GAME/*, /CLAW/*, /LEVELn/* preloads
+    // removed earlier in this file pulled in far more than this and were the
+    // actual cause of the swap thrashing that made loading take minutes.
+    {
+        ResourceCache* pOriginalCache = g_pApp->GetResourceCache().get();
+        pOriginalCache->Preload("/GAME/SOUNDS/*", NULL);
+        pOriginalCache->Preload("/GAME/IMAGES/EXPLOS/*", NULL);
+        pOriginalCache->Preload("/GAME/IMAGES/POINTS/*", NULL);
+        pOriginalCache->Preload("/GAME/IMAGES/ENEMYHIT/*", NULL);
+        pOriginalCache->Preload("/GAME/IMAGES/CLAWHIT/*", NULL);
+        pOriginalCache->Preload("/GAME/IMAGES/BULLETS/*", NULL);
+        pOriginalCache->Preload("/GAME/IMAGES/INTERFACE/SMALLNUMBERS/*", NULL);
+        pOriginalCache->Preload("/GAME/IMAGES/INTERFACE/SCORENUMBERS/*", NULL);
+        pOriginalCache->Preload("/GAME/IMAGES/INTERFACE/HEALTHNUMBERS/*", NULL);
+        pOriginalCache->Preload("/CLAW/SOUNDS/*", NULL);
+
+        std::string levelSoundsPath = "/LEVEL" + ToStr(m_pCurrentLevel->GetLevelNumber()) + "/SOUNDS/*";
+        pOriginalCache->Preload(levelSoundsPath, NULL);
+    }
+    Logger::LogMemCheckpoint("VLoadGame: after targeted effect/sound preload");
+#endif
+
     Logger::LogMemCheckpoint("VLoadGame: before actor creation loop, numActors=" + ToStr(numActors));
 
     uint32 clawId = -1;

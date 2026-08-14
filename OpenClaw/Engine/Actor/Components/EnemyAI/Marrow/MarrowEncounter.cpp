@@ -56,8 +56,13 @@ void MarrowAIStateComponent::VPostInit()
 
 void MarrowAIStateComponent::VOnWorldFinishedLoading()
 {
+    // assert-only guard compiles out in this Release build; a missing level
+    // actor would otherwise dereference null.
     StrongActorPtr pParrotActor = g_pApp->GetGameLogic()->FindActorByName("Level10_MarrowParrot", true);
-    assert(pParrotActor != nullptr);
+    if (pParrotActor == nullptr)
+    {
+        return;
+    }
 
     m_pParrot = pParrotActor->GetRawComponent<MarrowParrotAIStateComponent>(true);
 
@@ -193,8 +198,13 @@ void MarrowParrotAIStateComponent::VUpdate(uint32 msDiff)
 
 void MarrowParrotAIStateComponent::VOnWorldFinishedLoading()
 {
+    // assert-only guard compiles out in this Release build; a missing level
+    // actor would otherwise dereference null.
     StrongActorPtr pMarrowActor = g_pApp->GetGameLogic()->FindActorByName("Level10_Marrow", true);
-    assert(pMarrowActor != nullptr);
+    if (pMarrowActor == nullptr)
+    {
+        return;
+    }
 
     m_pMarrow = pMarrowActor->GetRawComponent<MarrowAIStateComponent>(true);
 }

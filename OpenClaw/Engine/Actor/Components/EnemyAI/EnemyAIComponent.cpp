@@ -392,11 +392,14 @@ bool EnemyAIComponent::TryPlaySpeechSound(int chance, const SoundList& speechSou
         m_TimeSinceLastSpeechSound = 0;
 
         // Exclamation mark
-        shared_ptr<FollowableComponent> pExclamationMark = 
+        shared_ptr<FollowableComponent> pExclamationMark =
             MakeStrongPtr(m_pOwner->GetComponent<FollowableComponent>());
-        assert(pExclamationMark != nullptr);
-
-        pExclamationMark->Activate(Util::GetSoundDurationMs(playedSound));
+        // assert-only guard compiled out in Release; not every actor that can
+        // reach this path is guaranteed to have a FollowableComponent.
+        if (pExclamationMark != nullptr)
+        {
+            pExclamationMark->Activate(Util::GetSoundDurationMs(playedSound));
+        }
 
         return true;
     }

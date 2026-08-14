@@ -124,8 +124,13 @@ void GabrielAIStateComponent::VPostInit()
 
 void GabrielAIStateComponent::VOnWorldFinishedLoading()
 {
+    // assert-only guard compiles out in this Release build; a missing level
+    // actor would otherwise dereference null.
     StrongActorPtr pGabrielCannonActor = g_pApp->GetGameLogic()->FindActorByName("Level8_GabrielCannon", true);
-    assert(pGabrielCannonActor != nullptr);
+    if (pGabrielCannonActor == nullptr)
+    {
+        return;
+    }
 
     m_pGabrielCannonComponent = pGabrielCannonActor->GetRawComponent<GabrielCannonComponent>(true);
 }
@@ -339,8 +344,13 @@ void GabrielCannonButtonComponent::VUpdate(uint32 msDiff)
 
 void GabrielCannonButtonComponent::VOnWorldFinishedLoading()
 {
+    // assert-only guard compiles out in this Release build; a missing level
+    // actor would otherwise dereference null.
     StrongActorPtr pGabrielCannonActor = g_pApp->GetGameLogic()->FindActorByName("Level8_GabrielCannon", true);
-    assert(pGabrielCannonActor != nullptr);
+    if (pGabrielCannonActor == nullptr)
+    {
+        return;
+    }
 
     m_pGabrielCannonComponent = pGabrielCannonActor->GetRawComponent<GabrielCannonComponent>(true);
 }
@@ -427,13 +437,23 @@ void GabrielCannonComponent::VUpdate(uint32 msDiff)
 
 void GabrielCannonComponent::VOnWorldFinishedLoading()
 {
+    // assert-only guards compile out in this Release build; missing level
+    // actors would otherwise dereference null. (The second assert also
+    // checked the wrong variable - pGabrielCannonButtonActor again instead of
+    // pGabrielActor - so it never actually validated what follows it.)
     StrongActorPtr pGabrielCannonButtonActor = g_pApp->GetGameLogic()->FindActorByName("Level8_GabrielButton", true);
-    assert(pGabrielCannonButtonActor != nullptr);
+    if (pGabrielCannonButtonActor == nullptr)
+    {
+        return;
+    }
 
     m_pCannonButton = pGabrielCannonButtonActor->GetRawComponent<GabrielCannonButtonComponent>(true);
 
     StrongActorPtr pGabrielActor = g_pApp->GetGameLogic()->FindActorByName("Level8_Gabriel", true);
-    assert(pGabrielCannonButtonActor != nullptr);
+    if (pGabrielActor == nullptr)
+    {
+        return;
+    }
 
     m_pGabrielHealthComponent = pGabrielActor->GetRawComponent<HealthComponent>(true);
 }
