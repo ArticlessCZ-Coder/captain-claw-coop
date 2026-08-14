@@ -5,6 +5,7 @@
 #include "../Resource/Loaders/PalLoader.h"
 #include "../Resource/Loaders/WwdLoader.h"
 #include "../Resource/Loaders/PcxLoader.h"
+#include "../Resource/Loaders/PidLoader.h"
 #include "../Events/EventMgr.h"
 #include "../Graphics2D/Image.h"
 #include "../Audio/Audio.h"
@@ -392,19 +393,58 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     std::replace(palettePath.begin(), palettePath.end(), '\\', '/');
     g_pApp->SetCurrentPalette(PalResourceLoader::LoadAndReturnPal(palettePath.c_str()));
 
-    // NOTE: a targeted preload of small effect/sound directories (hit sparks,
+#ifdef MIYOO_MINI
+    // A first attempt at warming up small effect/sound assets (hit sparks,
     // pickup points, damage numbers, explosion frames, level trigger sounds)
-    // was tried here to warm up the ~78 remaining mid-gameplay stutters
-    // identified via [INGAME LOAD] tracing. Bisected on-device (screenshot:
-    // static-like noise over otherwise correctly shaped/positioned tiles and
-    // sprites) to be the cause of a real texture-content corruption bug -
-    // confirmed twice, once reverting the whole commit and once reverting
-    // only this block while keeping everything else from it (the EnemyAI
-    // null-deref fixes). The exact mechanism was not root-caused - PID images
-    // preload as raw bytes only (PidResourceLoader::VUseRawFile()==true,
-    // VLoadResource() is a no-op, so this shouldn't itself create textures),
-    // so whatever the real interaction is, it wasn't obvious from the loader
-    // code. Left out rather than re-attempted blind.
+    // used ResourceCache::Preload() directly on these directories. That was
+    // bisected on-device to a real texture-content corruption bug (static-like
+    // noise over otherwise correctly shaped/positioned tiles/sprites),
+    // confirmed twice. The mechanism was never root-caused, but the one thing
+    // that stood out is that Preload() only forces PID *images* through
+    // GetHandle()/VLoadResource(), which for PidResourceLoader is a no-op
+    // (VUseRawFile()==true) - it caches raw bytes and stops there, never
+    // actually building the Image/SDL_Texture. Sounds don't have that
+    // property (WavResourceLoader::VUseRawFile()==false, so Preload() already
+    // fully decodes them into a Mix_Chunk) and are kept below unchanged.
+    //
+    // For images, this instead calls PidResourceLoader::LoadAndReturnImage()
+    // directly per file - the exact same call RenderComponent.cpp already
+    // makes for every actor's sprite directory - so texture creation goes
+    // through the one code path already proven correct elsewhere, rather than
+    // Preload()'s raw-only path that was never meant to build textures at all.
+    {
+        ResourceCache* pOriginalCache = g_pApp->GetResourceCache().get();
+        WapPal* pPalette = g_pApp->GetCurrentPalette();
+
+        static const char* imageDirs[] = {
+            "/GAME/IMAGES/EXPLOS",
+            "/GAME/IMAGES/POINTS",
+            "/GAME/IMAGES/ENEMYHIT",
+            "/GAME/IMAGES/CLAWHIT",
+            "/GAME/IMAGES/BULLETS",
+            "/GAME/IMAGES/INTERFACE/SMALLNUMBERS",
+            "/GAME/IMAGES/INTERFACE/SCORENUMBERS",
+            "/GAME/IMAGES/INTERFACE/HEALTHNUMBERS",
+        };
+        for (const char* imageDir : imageDirs)
+        {
+            for (std::string& filePath : pOriginalCache->GetAllFilesInDirectory(imageDir))
+            {
+                if (filePath.size() < 4 || filePath.compare(filePath.size() - 4, 4, ".pid") != 0)
+                {
+                    continue;
+                }
+                PidResourceLoader::LoadAndReturnImage(filePath.c_str(), pPalette);
+            }
+        }
+
+        pOriginalCache->Preload("/GAME/SOUNDS/*", NULL);
+        pOriginalCache->Preload("/CLAW/SOUNDS/*", NULL);
+
+        std::string levelSoundsPath = "/LEVEL" + ToStr(m_pCurrentLevel->GetLevelNumber()) + "/SOUNDS/*";
+        pOriginalCache->Preload(levelSoundsPath, NULL);
+    }
+#endif
 
     uint32 clawId = -1;
     int actorIdx = 0;
