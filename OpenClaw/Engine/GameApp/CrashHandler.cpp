@@ -17,14 +17,36 @@
 static volatile const char* g_CrashContext = "startup";
 static char g_AltStack[SIGSTKSZ * 4];
 
-static void WriteStr(const char* str)
+// The full report goes into log.txt (fd 1). The same report, minus the bulky
+// parts, is also written to CRASH_REPORT_FILE so that a player reporting a bug
+// has one small file to attach instead of a 25 kB log. launch_claw.sh moves it
+// into crashlogs/ with a timestamp - see docs/REPORTING_CRASHES.md.
+#define CRASH_REPORT_FILE "crash-report.txt"
+static int g_ReportFd = -1;
+
+#ifndef MIYOO_BUILD_ID
+#define MIYOO_BUILD_ID "unknown"
+#endif
+
+// bothFiles=false keeps output out of the small report while still logging it.
+static void WriteStrTo(const char* str, int bothFiles)
 {
     if (str == NULL)
     {
         str = "(null)";
     }
-    ssize_t ignored = write(STDOUT_FILENO, str, strlen(str));
+    size_t length = strlen(str);
+    ssize_t ignored = write(STDOUT_FILENO, str, length);
+    if (bothFiles && g_ReportFd >= 0)
+    {
+        ignored = write(g_ReportFd, str, length);
+    }
     (void)ignored;
+}
+
+static void WriteStr(const char* str)
+{
+    WriteStrTo(str, 1);
 }
 
 static void WriteHex(unsigned long value)
@@ -66,9 +88,12 @@ static void WriteDec(long value)
     WriteStr(buffer + i + 1);
 }
 
-// Copies a small /proc file straight to the log. Read in one go where possible;
-// a short read just means a shorter report, which beats risking a hang here.
-static void DumpProcFile(const char* path, const char* title)
+// Copies a small /proc file to the log, line by line. Everything lands in
+// log.txt; only lines containing one of the two keywords are repeated into the
+// small report (pass NULL/NULL to repeat everything). That is how the ~200-line
+// memory map stays out of a report a player has to attach by hand while the two
+// lines that matter - where openclaw and libSDL2 are mapped - stay in.
+static void DumpProcFile(const char* path, const char* title, const char* keepA, const char* keepB)
 {
     int fd = open(path, O_RDONLY);
     if (fd < 0)
@@ -77,12 +102,32 @@ static void DumpProcFile(const char* path, const char* title)
     }
 
     WriteStr(title);
-    char buffer[1024];
+
+    char chunk[512];
+    char line[512];
+    size_t lineLength = 0;
     ssize_t bytesRead;
-    while ((bytesRead = read(fd, buffer, sizeof(buffer))) > 0)
+
+    while ((bytesRead = read(fd, chunk, sizeof(chunk))) > 0)
     {
-        ssize_t ignored = write(STDOUT_FILENO, buffer, (size_t)bytesRead);
-        (void)ignored;
+        for (ssize_t i = 0; i < bytesRead; i++)
+        {
+            if (lineLength < sizeof(line) - 2 && chunk[i] != '\n')
+            {
+                line[lineLength++] = chunk[i];
+                continue;
+            }
+
+            line[lineLength++] = '\n';
+            line[lineLength] = '\0';
+
+            int keepInReport = (keepA == NULL) ||
+                (strstr(line, keepA) != NULL) ||
+                (keepB != NULL && strstr(line, keepB) != NULL);
+            WriteStrTo(line, keepInReport);
+
+            lineLength = 0;
+        }
     }
     close(fd);
 }
@@ -110,9 +155,16 @@ static void FatalSignalHandler(int signalNumber, siginfo_t* signalInfo, void* co
     }
     alreadyHandling = 1;
 
+    // O_TRUNC: only the newest crash lives here; launch_claw.sh archives it.
+    g_ReportFd = open(CRASH_REPORT_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+
     WriteStr("\n=== CRASH: ");
     WriteStr(SignalName(signalNumber));
     WriteStr(" ===\n");
+
+    // Addresses below only mean something against the exact binary they came
+    // from, so a report is useless without the build it belongs to.
+    WriteStr("build: " MIYOO_BUILD_ID "\n");
 
     WriteStr("context: ");
     WriteStr((const char*)g_CrashContext);
@@ -158,14 +210,21 @@ static void FatalSignalHandler(int signalNumber, siginfo_t* signalInfo, void* co
 
     // Needed to turn the addresses above into source locations: the binary and
     // libSDL2 are loaded at a runtime base that addr2line has to subtract.
-    DumpProcFile("/proc/self/maps", "--- /proc/self/maps ---\n");
-    DumpProcFile("/proc/self/status", "--- /proc/self/status ---\n");
+    DumpProcFile("/proc/self/maps", "--- memory map ---\n", "openclaw", "libSDL2");
+    // VmRSS/VmSwap here tell an out-of-memory death apart from a real bug.
+    DumpProcFile("/proc/self/status", "--- process status ---\n", "Vm", NULL);
 
     WriteStr("=== END CRASH REPORT ===\n");
 
     // fd 1 is log.txt on the SD card; without this the report can still be
     // sitting in the kernel page cache if the device is powered off hard.
     fsync(STDOUT_FILENO);
+    if (g_ReportFd >= 0)
+    {
+        fsync(g_ReportFd);
+        close(g_ReportFd);
+        g_ReportFd = -1;
+    }
 
     // Die from the original signal so the shell (and launch_claw.sh's
     // post-mortem block) still reports the real exit code, e.g. 139.
@@ -176,6 +235,10 @@ static void FatalSignalHandler(int signalNumber, siginfo_t* signalInfo, void* co
 
 void CrashHandler_Install()
 {
+    // Also at the top of every log, not just crashed ones - bug reports arrive
+    // with plain logs too, and the build is the first thing to check.
+    WriteStr("openclaw Miyoo Mini port, build " MIYOO_BUILD_ID "\n");
+
     // backtrace() allocates on its first call; do that now so the handler does
     // not have to touch malloc while the process is already broken.
     void* warmup[4];

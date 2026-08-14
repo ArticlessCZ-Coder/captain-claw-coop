@@ -17,6 +17,13 @@ set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O2 -g")
 
+# Identifies the build in logs and crash reports (set by build_miyoo.sh from
+# git describe). Crash report addresses only resolve against the binary they
+# came from, so reports have to name it.
+if(MIYOO_BUILD_ID)
+    add_definitions(-DMIYOO_BUILD_ID="${MIYOO_BUILD_ID}")
+endif()
+
 # CMake compiled directories with dependencies
 add_subdirectory(Box2D)
 add_subdirectory(libwap)
