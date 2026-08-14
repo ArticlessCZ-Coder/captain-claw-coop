@@ -728,6 +728,14 @@ bool ScreenElementMenuPage::VOnEvent(SDL_Event& evt)
         {
             keyCode = SDL_SCANCODE_ESCAPE;
         }
+        // Physical "A" button sends LALT (use weapon/fire in gameplay) since
+        // the button remap - it used to send SPACE, which is also this menu
+        // code's generic "confirm" key below (SPACE/RETURN/KP_ENTER). Map it
+        // back to SPACE here so A still confirms menu selections.
+        else if (keyCode == SDL_SCANCODE_LALT)
+        {
+            keyCode = SDL_SCANCODE_SPACE;
+        }
 #endif
         if (keyCode == SDL_SCANCODE_DOWN)
         {
