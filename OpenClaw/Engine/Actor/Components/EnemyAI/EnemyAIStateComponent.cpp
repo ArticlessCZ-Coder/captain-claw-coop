@@ -1030,6 +1030,12 @@ void BaseAttackAIStateComponent::VExecuteAttack()
 
     // TODO: Pick randomly melee action ?
 
+    if (m_AttackActions.empty() ||
+        (size_t)m_CurrentAttackActionIdx >= m_AttackActions.size())
+    {
+        return;
+    }
+
     m_pAnimationComponent->SetAnimation(m_AttackActions[m_CurrentAttackActionIdx]->animation);
 }
 
@@ -1040,8 +1046,16 @@ void BaseAttackAIStateComponent::VOnAnimationLooped(Animation* pAnimation)
         return;
     }
 
-    // This was the last attack action
-    if (m_CurrentAttackActionIdx > (m_AttackActions.size() - 1))
+    // This was the last attack action. Note the empty check: size() - 1 on an
+    // empty vector wraps around, so without it no index would ever look out of
+    // range and VExecuteAttack below would index nothing. The XML parser only
+    // catches an actionless attack state with an assert, which Release drops.
+    if (m_AttackActions.empty())
+    {
+        return;
+    }
+
+    if ((size_t)m_CurrentAttackActionIdx > (m_AttackActions.size() - 1))
     {
         m_CurrentAttackActionIdx = 0;
         m_pEnemyAIComponent->EnterBestState(true);
@@ -1073,7 +1087,8 @@ void BaseAttackAIStateComponent::VOnAnimationFrameChanged(
         return;
     }
 
-    if (m_CurrentAttackActionIdx > (m_AttackActions.size() - 1))
+    if (m_AttackActions.empty() ||
+        (size_t)m_CurrentAttackActionIdx > (m_AttackActions.size() - 1))
     {
         return;
     }
@@ -1182,7 +1197,23 @@ bool BaseAttackAIStateComponent::VCanEnter()
     // Since the first found actor is picked
 
     // TODO: Revisit this if enemy ever has more than one attack action per AttackAIStateComponent
-    EnemyAttackAction& action = *m_AttackActions[m_CurrentAttackActionIdx];
+    // m_CurrentAttackActionIdx is a cursor into the running attack animation and
+    // is left pointing one past the last action until the animation loops and
+    // resets it (VOnAnimationFrameChanged/VOnAnimationLooped). VCanEnter can be
+    // asked in between - it is reached from event delegates, not just from the
+    // animation callbacks - so it must not index the vector blindly. Asking
+    // "can I attack" is about the state as a whole, so fall back to the first
+    // action rather than refusing to enter.
+    if (m_AttackActions.empty())
+    {
+        return false;
+    }
+    const size_t attackActionIdx =
+        (m_CurrentAttackActionIdx >= 0 && (size_t)m_CurrentAttackActionIdx < m_AttackActions.size())
+        ? (size_t)m_CurrentAttackActionIdx
+        : 0;
+
+    EnemyAttackAction& action = *m_AttackActions[attackActionIdx];
 
     // Check if enemy is within line of sight
     Point fromPoint = m_pOwner->GetPositionComponent()->GetPosition() + action.agroSensorFixture.offset;
