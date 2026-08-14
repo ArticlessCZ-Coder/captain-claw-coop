@@ -3,6 +3,7 @@
 
 #include <cstdio>
 #include "Engine/GameApp/MainLoop.h"
+#include "Engine/GameApp/CrashHandler.h"
 #include "ClawGameApp.h"
 
 #ifdef ANDROID
@@ -46,6 +47,12 @@ int main(int argc, char* argv[])
     // disk as it's printed, regardless of how the process dies.
     setvbuf(stdout, NULL, _IOLBF, 0);
     setvbuf(stderr, NULL, _IOLBF, 0);
+
+    // The game still crashes during play; a stripped Release build otherwise
+    // leaves only exit code 139 behind. This writes the faulting PC/LR plus the
+    // memory map into log.txt on the way down - see CrashHandler.h for how to
+    // turn those addresses back into function names.
+    CrashHandler_Install();
 #endif
 #ifdef _CRTDBG_MAP_ALLOC
     _CrtSetReportMode( _CRT_WARN, _CRTDBG_MODE_FILE );

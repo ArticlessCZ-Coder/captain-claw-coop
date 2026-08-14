@@ -23,6 +23,7 @@
 #include "../Util/ClawLevelUtil.h"
 
 #include "GameSaves.h"
+#include "CrashHandler.h"
 #include "BaseGameLogic.h"
 #include "GameSaves.h"
 
@@ -985,6 +986,19 @@ void BaseGameLogic::VOnUpdate(uint32 msDiff)
 
 void BaseGameLogic::VChangeState(GameState newState)
 {
+#ifdef MIYOO_MINI
+    // Coarse breadcrumb for the crash report - tells apart a crash in the menu,
+    // during level load and during actual gameplay without any per-frame cost.
+    switch (newState)
+    {
+        case GameState_Menu:          CrashHandler_SetContext("menu"); break;
+        case GameState_LoadingLevel:  CrashHandler_SetContext("loading level"); break;
+        case GameState_IngameRunning: CrashHandler_SetContext("gameplay"); break;
+        case GameState_ScoreScreen:   CrashHandler_SetContext("score screen"); break;
+        default:                      CrashHandler_SetContext("state change"); break;
+    }
+#endif
+
     if (newState == GameState_Menu)
     {
         // Unload level if applicable
