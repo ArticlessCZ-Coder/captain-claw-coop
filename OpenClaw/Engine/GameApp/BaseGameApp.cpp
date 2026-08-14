@@ -28,39 +28,6 @@
 #include <emscripten.h>
 #endif
 
-#ifdef MIYOO_MINI
-#include <SDL2/SDL_mmiyoo_ext.h>
-
-// Investigating an intermittent freeze on Miyoo Mini (PROJECT_STATUS.md
-// section 12) that looks device-level (same build sometimes runs fine,
-// sometimes hangs at the exact same point) rather than a deterministic code
-// bug. If the main thread ever genuinely deadlocks or blocks forever in a
-// syscall, the render-frame counters we already log stop advancing but
-// nothing tells us *why* - this watchdog runs on its own thread so it keeps
-// writing to log.txt even if the main thread is completely stuck, showing
-// exactly when the stall started and how long it has lasted.
-static SDL_atomic_t g_LastLoopTickMs = { 0 };
-
-static int SDLCALL WatchdogThreadFn(void* /*data*/)
-{
-    while (true)
-    {
-        SDL_Delay(2000);
-
-        Sint32 lastTick = SDL_AtomicGet(&g_LastLoopTickMs);
-        Uint32 now = SDL_GetTicks();
-        Uint32 stallMs = now - (Uint32)lastTick;
-
-        if (lastTick != 0 && stallMs > 3000)
-        {
-            SDL_Log("[WATCHDOG] main loop has not ticked in %u ms (last tick at %d ms, now %u ms)",
-                stallMs, lastTick, now);
-        }
-    }
-    return 0;
-}
-#endif
-
 TiXmlElement* CreateDefaultDisplayConfig();
 TiXmlElement* CreateDefaultAudioConfig();
 TiXmlElement* CreateDefaultFontConfig();
@@ -92,10 +59,8 @@ bool BaseGameApp::Initialize(int argc, char** argv)
     VRegisterGameEvents();
 
     // Initialization sequence
-    Logger::LogMemCheckpoint("Initialize start");
     if (!InitializeEventMgr()) return false;
     if (!InitializeDisplay(m_GameOptions)) return false;
-    Logger::LogMemCheckpoint("after InitializeDisplay");
     if (!InitializeAudio(m_GameOptions)) return false;
     if (!InitializeFont(m_GameOptions)) return false;
     if (!InitializeResources(m_GameOptions)) return false;
@@ -106,14 +71,12 @@ bool BaseGameApp::Initialize(int argc, char** argv)
 
     RegisterAllDelegates();
 
-    Logger::LogMemCheckpoint("before VCreateGameAndView");
     m_pGame = VCreateGameAndView();
     if (!m_pGame)
     {
         LOG_ERROR("Failed to initialize game logic.");
         return false;
     }
-    Logger::LogMemCheckpoint("after VCreateGameAndView");
 
 #if !(defined(MIYOO_MINI))
     // On desktop this warms the (large) resource cache with commonly-used
@@ -133,10 +96,8 @@ bool BaseGameApp::Initialize(int argc, char** argv)
     m_pResourceMgr->VPreload("/GAME/*", NULL, ORIGINAL_RESOURCE);
     m_pResourceMgr->VPreload("/STATES/*", NULL, ORIGINAL_RESOURCE);
 #endif
-    Logger::LogMemCheckpoint("after ORIGINAL_RESOURCE preload (skipped on MIYOO_MINI)");
 
     m_pResourceMgr->VPreload("*", NULL, CUSTOM_RESOURCE);
-    Logger::LogMemCheckpoint("after preload CUSTOM_RESOURCE *");
 
     if (!VPerformStartupTests())
     {
@@ -245,10 +206,6 @@ void BaseGameApp::StepLoop() {
     Touch_Event touchEvent;
     static int consecutiveLagSpikes = 0;
 
-#ifdef MIYOO_MINI
-    SDL_AtomicSet(&g_LastLoopTickMs, (Sint32)SDL_GetTicks());
-#endif
-
     if (m_IsRunning)
     {
         //PROFILE_CPU("MAINLOOP");
@@ -309,34 +266,12 @@ void BaseGameApp::StepLoop() {
 
         if (m_pGame)
         {
-#ifdef MIYOO_MINI
-            // VLoadGame() now provably returns true, but the first gameplay
-            // frame is never reached - and this is why: the frame that finishes
-            // loading goes straight on to render the freshly built scene here,
-            // before the state machine ever advances to GameState_IngameRunning.
-            // So the first draw of ~1500 actors happens in *this* loop
-            // iteration. Bracket update and render separately for the first few
-            // frames after loading to see which one it dies in.
-            static int s_PostLoadFrame = -1;
-            const bool bTracePostLoad =
-                (m_pGame->GetGameState() == GameState_LoadingLevel) ||
-                (m_pGame->GetGameState() == GameState_IngameRunning);
-            if (bTracePostLoad && (s_PostLoadFrame < 0)) { s_PostLoadFrame = 0; }
-            const bool bTraceThisFrame = (s_PostLoadFrame >= 0) && (s_PostLoadFrame < 12);
-#endif
             // Update game
             {
                 //PROFILE_CPU("ONLY GAME UPDATE");
                 IEventMgr::Get()->VUpdate(20); // Allow event queue to process for up to 20 ms
                 m_pGame->VOnUpdate(elapsedTime);
             }
-
-#ifdef MIYOO_MINI
-            if (bTraceThisFrame)
-            {
-                Logger::LogMemCheckpoint("POSTLOAD frame " + ToStr(s_PostLoadFrame) + ": update done, entering render");
-            }
-#endif
 
             // Render game
             for (auto &pGameView : m_pGame->m_GameViews)
@@ -345,46 +280,6 @@ void BaseGameApp::StepLoop() {
                 pGameView->VOnRender(elapsedTime);
             }
 
-#ifdef MIYOO_MINI
-            if (bTraceThisFrame)
-            {
-                Logger::LogMemCheckpoint("POSTLOAD frame " + ToStr(s_PostLoadFrame) + ": render done");
-            }
-            if (s_PostLoadFrame >= 0) { s_PostLoadFrame++; }
-
-            // Attribute occasional frame stutter without perturbing what is
-            // being measured: log only frames that actually ran long, and
-            // deliberately without Logger's fsync (an SD sync costs ~72ms here,
-            // which would manufacture the very stutter we are chasing).
-            if (m_pGame->GetGameState() == GameState_IngameRunning)
-            {
-                static unsigned int s_PrevCreated = 0;
-                static unsigned int s_PrevBlits = 0;
-                static unsigned long s_PrevBlitBytes = 0;
-                static bool s_StatsPrimed = false;
-
-                unsigned int liveTextures = 0, created = 0, blits = 0;
-                unsigned long liveBytes = 0, blitBytes = 0;
-                MMIYOO_GetRenderStats(&liveTextures, &liveBytes, &created, &blits, &blitBytes);
-
-                const uint32 frameMs = SDL_GetTicks() - now;
-                if (s_StatsPrimed && (frameMs > 45))
-                {
-                    SDL_Log("[SLOWFRAME] %u ms | new textures this frame: %u | blits: %u | staged: %lu kB | live: %u textures / %lu kB",
-                        frameMs,
-                        created - s_PrevCreated,
-                        blits - s_PrevBlits,
-                        (blitBytes - s_PrevBlitBytes) / 1024,
-                        liveTextures,
-                        liveBytes / 1024);
-                }
-                s_PrevCreated = created;
-                s_PrevBlits = blits;
-                s_PrevBlitBytes = blitBytes;
-                s_StatsPrimed = true;
-            }
-#endif
-            
             //m_pGame->VRenderDiagnostics();
         }
 
@@ -411,10 +306,6 @@ void Loop(void *instance) {
 
 int32 BaseGameApp::Run()
 {
-#ifdef MIYOO_MINI
-    SDL_CreateThread(WatchdogThreadFn, "Watchdog", NULL);
-#endif
-
     // Some systems (like web browsers) does not support infinite loops.
     // We need to return control after each loop steps.
 #ifdef __EMSCRIPTEN__
@@ -521,7 +412,6 @@ void BaseGameApp::OnEvent(SDL_Event& event)
 void BaseGameApp::OnDisplayChange(int newWidth, int newHeight)
 {
     LOG("Display changed. New Width-Height: " + ToStr(newWidth) + "-" + ToStr(newHeight));
-    Logger::LogMemCheckpoint("OnDisplayChange");
 }
 
 void BaseGameApp::VOnRestore()
@@ -1054,7 +944,6 @@ bool BaseGameApp::InitializeResources(GameOptions& gameOptions)
     m_pResourceMgr->VAddResourceCache(pCustomCache);
 
     LOG("Resource cache successfully initialized");
-    Logger::LogMemCheckpoint("after resource cache init");
 
     return true;
 }
@@ -1181,7 +1070,6 @@ bool BaseGameApp::ReadActorXmlPrototypes(GameOptions& gameOptions)
     {
         LOG_ERROR("Some of the actor prototypes were not loaded.");
     }
-    Logger::LogMemCheckpoint("after actor prototypes loaded");
 
     return loadedAllRequired;
 }

@@ -5,10 +5,6 @@
 
 #include "ResourceCache.h"
 #include "../Util/StringUtil.h"
-#ifdef MIYOO_MINI
-#include "../GameApp/BaseGameApp.h"
-#include "../GameApp/BaseGameLogic.h"
-#endif
 
 //
 // Resource::Resource
@@ -279,8 +275,6 @@ void ResourceCache::ReleaseResource(const std::string& name)
     auto findIt = _resourceMap.find(r.GetName());
     if (findIt != _resourceMap.end())
     {
-        SDL_Log("[TEXDBG] explicit release of resource '%s' refcount=%ld",
-            findIt->second->GetName().c_str(), (long)findIt->second.use_count());
         Free(findIt->second);
     }
 }
@@ -391,20 +385,6 @@ std::shared_ptr<ResourceHandle> ResourceCache::Load(Resource* r)
     _lruList.push_front(handle);
     _lruIterMap[handle.get()] = _lruList.begin();
     _resourceMap[r->GetName()] = handle;
-
-#ifdef MIYOO_MINI
-    // Every remaining frame over 45ms creates at least one texture, and the
-    // worst reached 1.6 seconds for a single one - far more than decoding
-    // costs, which points at pulling the asset off the SD card mid-frame.
-    // Name what actually gets loaded once gameplay is running (a cache miss is
-    // rare by definition, so this logs almost nothing in the steady state) so
-    // the warm-up can target exactly those resources.
-    if (g_pApp && g_pApp->GetGameLogic() &&
-        (g_pApp->GetGameLogic()->GetGameState() == GameState_IngameRunning))
-    {
-        SDL_Log("[INGAME LOAD] t=%u ms %s (%d bytes raw)", SDL_GetTicks(), r->GetName().c_str(), rawSize);
-    }
-#endif
 
     return handle;
 }

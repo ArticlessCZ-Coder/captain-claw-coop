@@ -88,44 +88,13 @@ void HumanView::VOnRender(uint32 msDiff)
         // Sort screen elements
         m_ScreenElements.sort(SortBy_SharedPtr_Content<IScreenElement>());
 
-#ifdef MIYOO_MINI
-        // The first frame drawn after a level load is the first time the whole
-        // scene graph is walked, and that frame is where the process currently
-        // disappears. Bracket each screen element for the first few frames so
-        // the log names the one that does not come back.
-        static int s_RenderFrame = 0;
-        const bool bTraceRender = (s_RenderFrame < 6);
-        int elementIdx = 0;
-        if (bTraceRender)
-        {
-            Logger::LogMemCheckpoint("RENDER frame " + ToStr(s_RenderFrame) + ": " +
-                ToStr((int)m_ScreenElements.size()) + " screen elements");
-        }
-#endif
         for (shared_ptr<IScreenElement>& screenElement : m_ScreenElements)
         {
             if (screenElement->VIsVisible())
             {
-#ifdef MIYOO_MINI
-                if (bTraceRender)
-                {
-                    Logger::LogMemCheckpoint("RENDER frame " + ToStr(s_RenderFrame) +
-                        ": element " + ToStr(elementIdx) + " begin");
-                }
-#endif
                 screenElement->VOnRender(msDiff);
             }
-#ifdef MIYOO_MINI
-            elementIdx++;
-#endif
         }
-#ifdef MIYOO_MINI
-        if (bTraceRender)
-        {
-            Logger::LogMemCheckpoint("RENDER frame " + ToStr(s_RenderFrame) + ": all elements done");
-        }
-        s_RenderFrame++;
-#endif
         //LOG("SCREEN ELEMENTS: " + ToStr(m_ScreenElements.size()))
 
         g_pApp->GetGameLogic()->VRenderDiagnostics(renderer, m_pCamera);
@@ -736,15 +705,6 @@ void HumanView::LoadGameDelegate(IEventDataPtr pEventData)
 
             g_pApp->GetGameLogic()->VChangeState(GameState_LoadingLevel);
         }
-    }
-}
-
-void HumanView::ReleaseMenu()
-{
-    if (m_pMenu)
-    {
-        m_ScreenElements.remove(m_pMenu);
-        m_pMenu.reset();
     }
 }
 

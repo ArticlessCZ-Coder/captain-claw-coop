@@ -265,7 +265,6 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     std::string levelPath = "/LEVEL" + ToStr(m_pCurrentLevel->GetLevelNumber()) + "/*";
     g_pApp->GetResourceCache()->Preload(levelPath, NULL);
 #endif
-    Logger::LogMemCheckpoint("VLoadGame: after level Preload (skipped on MIYOO_MINI)");
 
     // ============== LOADING SCREEN RENDERING ==============
 
@@ -285,10 +284,8 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
 
     // ============== LEVEL LOADING ==============
 
-    Logger::LogMemCheckpoint("VLoadGame: before LoadAndReturnWwd");
     WapWwd* pWwd = WwdResourceLoader::LoadAndReturnWwd(xmlLevelResource);
     assert(pWwd != NULL);
-    Logger::LogMemCheckpoint("VLoadGame: after LoadAndReturnWwd, before WwdToXml");
 
     TiXmlElement* pXmlLevelRoot = WwdToXml(pWwd, m_pCurrentLevel->GetLevelNumber());
 #ifdef MIYOO_MINI
@@ -298,7 +295,6 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     // with the XML tree + 1500+ actors being created right after.
     g_pApp->GetResourceCache()->ReleaseResource(xmlLevelResource);
 #endif
-    Logger::LogMemCheckpoint("VLoadGame: after WwdToXml + early WWD release");
     if (pXmlLevelRoot == NULL)
     {
         LOG_ERROR("Could not load level resource file: " + std::string(xmlLevelResource));
@@ -397,11 +393,11 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     g_pApp->SetCurrentPalette(PalResourceLoader::LoadAndReturnPal(palettePath.c_str()));
 
 #ifdef MIYOO_MINI
-    // [INGAME LOAD] tracing (added when hunting the level-load memory problem,
-    // see PROJECT_STATUS.md) named exactly what was actually causing mid-game
-    // stutter: not sprites for actors placed in the level (those are already
-    // covered by the per-actor creation below), but small, level-agnostic
-    // effects nothing in the level XML references directly - hit sparks,
+    // Tracing what a cache miss pulled in mid-gameplay (see PROJECT_STATUS.md)
+    // named exactly what was actually causing mid-game stutter: not sprites
+    // for actors placed in the level (those are already covered by the
+    // per-actor creation below), but small, level-agnostic effects nothing in
+    // the level XML references directly - hit sparks,
     // pickup points, damage numbers, explosion frames - only ever pulled in
     // the first time they are triggered by gameplay, from the SD card, mid-
     // frame. Every one of them is a few hundred bytes to a few tens of KB, so
@@ -426,10 +422,7 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
         std::string levelSoundsPath = "/LEVEL" + ToStr(m_pCurrentLevel->GetLevelNumber()) + "/SOUNDS/*";
         pOriginalCache->Preload(levelSoundsPath, NULL);
     }
-    Logger::LogMemCheckpoint("VLoadGame: after targeted effect/sound preload");
 #endif
-
-    Logger::LogMemCheckpoint("VLoadGame: before actor creation loop, numActors=" + ToStr(numActors));
 
     uint32 clawId = -1;
     int actorIdx = 0;
@@ -440,14 +433,6 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
         // NextSiblingElement() on an already-deleted node is UB.
         TiXmlElement* pNextActorElem = pActorElem->NextSiblingElement("Actor");
 
-        if ((actorIdx % 100) == 0)
-        {
-            Logger::LogMemCheckpoint("VLoadGame: actor " + ToStr(actorIdx) + "/" + ToStr(numActors));
-        }
-        // (The per-actor fsync'd tracing that lived here has done its job: the
-        // loop provably runs all 1505 actors. It cost ~72ms per actor in SD
-        // syncs - 15 of the 22 seconds this loop appeared to take - so it is
-        // gone rather than left switched off.)
         //LOG("Creating actor: " + std::string(pActorElem->Attribute("Type")));
         //if (std::string(pActorElem->Attribute("Type")) != "Plane") break;
         StrongActorPtr pActor = VCreateActor(pActorElem, NULL);
@@ -489,7 +474,6 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
             lastProgress = loadingProgress;
         }
     }
-    Logger::LogMemCheckpoint("VLoadGame: after actor creation loop");
 
 #ifdef MIYOO_MINI
     // pXmlLevelRoot (and pLevelProperties, a child of it) are never read again
@@ -501,7 +485,6 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     // much smaller binary WWD) sitting in memory through HUD/scene setup for
     // no reason. Free it now instead of at the end.
     SAFE_DELETE(pXmlLevelRoot);
-    Logger::LogMemCheckpoint("VLoadGame: after early pXmlLevelRoot free");
 #endif
 
     // Load game save data
@@ -553,7 +536,6 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     }
 
     // Notify all human views
-    Logger::LogMemCheckpoint("VLoadGame: before HumanView::LoadGame");
     for (auto pGameView : m_GameViews)
     {
         if (pGameView->VGetType() == GameView_Human)
@@ -562,11 +544,9 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
             pHumanView->LoadGame(pXmlLevelRoot, m_pCurrentLevel.get());
         }
     }
-    Logger::LogMemCheckpoint("VLoadGame: after HumanView::LoadGame");
 
     loadingProgress = 100.0f;
     RenderLoadingScreen(pBackgroundImage, backgroundRect, scale, loadingProgress);
-    Logger::LogMemCheckpoint("VLoadGame: after final RenderLoadingScreen(100%)");
 
     LOG("Level loaded !");
     LOG("Level name: " + m_pCurrentLevel->m_LevelName);
@@ -576,7 +556,6 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     // TODO: This is a bit hacky but it helps with development (prevents entering cheats over and over again). It can be data driven.
     LOG("Loading startup ingame commands...");
     ExecuteStartupCommands(g_pApp->GetGameConfig()->startupCommandsFile);
-    Logger::LogMemCheckpoint("VLoadGame: after ExecuteStartupCommands");
 
     /*int skullsCount = m_pCurrentLevel->m_TotalPickupsMap[PickupType_Treasure_Skull_Blue] +
         m_pCurrentLevel->m_TotalPickupsMap[PickupType_Treasure_Skull_Red] +
@@ -607,11 +586,9 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     LOG("Rings count: " + ToStr(Rings));*/
 
     pEventMgr->VTriggerEvent(IEventDataPtr(new EventData_World_Finished_Loading()));
-    Logger::LogMemCheckpoint("VLoadGame: after World_Finished_Loading event");
 
     SAFE_DELETE(pXmlLevelRoot);
 
-    Logger::LogMemCheckpoint("VLoadGame: RETURNING TRUE - level load complete");
     return true;
 }
 
@@ -956,21 +933,6 @@ void BaseGameLogic::VOnUpdate(uint32 msDiff)
 
         case GameState_IngameRunning:
         {
-#ifdef MIYOO_MINI
-            // The level now provably finishes loading; what is still unproven is
-            // whether the first real gameplay frames render (physics stepping
-            // 1500 bodies and drawing the scene for the first time). Trace the
-            // opening frames, flushed to disk, then get out of the way -
-            // per-frame fsync costs ~72ms on this SD card.
-            {
-                static int s_IngameFrame = 0;
-                if (s_IngameFrame < 20)
-                {
-                    Logger::LogMemCheckpoint("INGAME frame " + ToStr(s_IngameFrame) + " begin");
-                }
-                s_IngameFrame++;
-            }
-#endif
             if (m_pProcessMgr)
             {
                 m_pProcessMgr->UpdateProcesses(msDiff);

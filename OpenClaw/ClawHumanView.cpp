@@ -90,19 +90,16 @@ void ClawHumanView::VSetControlledActor(uint32 actorId)
 
 bool ClawHumanView::VLoadGameDelegate(TiXmlElement* pLevelXmlElem, LevelData* pLevelData)
 {
-    Logger::LogMemCheckpoint("ClawHumanView::VLoadGameDelegate: start");
     if (!HumanView::VLoadGameDelegate(pLevelXmlElem, pLevelData))
     {
         return false;
     }
-    Logger::LogMemCheckpoint("ClawHumanView::VLoadGameDelegate: after base (SortSceneNodesByZCoord)");
 
     if (!m_pHUD->Initialize(g_pApp->GetRenderer(), m_pCamera))
     {
         LOG_ERROR("Failed to create in-game HUD");
         return false;
     }
-    Logger::LogMemCheckpoint("ClawHumanView::VLoadGameDelegate: after HUD Initialize");
 
     m_ScreenElements.push_back(m_pHUD);
 
