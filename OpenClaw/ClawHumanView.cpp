@@ -104,12 +104,16 @@ bool ClawHumanView::VLoadGameDelegate(TiXmlElement* pLevelXmlElem, LevelData* pL
     }
     Logger::LogMemCheckpoint("ClawHumanView::VLoadGameDelegate: after HUD Initialize");
 
-    // m_pIngameMenu (the pause menu) is built lazily on first Escape press
-    // during gameplay - see EnsureIngameMenuInitialized() below. Building it
-    // here used to be the last big chunk of PCX/UI construction squeezed in
-    // right at the tightest point of level loading on Miyoo Mini, for a menu
-    // most play sessions never open (PROJECT_STATUS.md section 14).
     m_ScreenElements.push_back(m_pHUD);
+
+    // Build the pause menu here, while the loading screen is still up. It was
+    // deferred to the first Escape press back when the level load was running
+    // out of memory and this was the last chunk of PCX/UI work squeezed into
+    // the tightest point of it. That pressure is gone (the load now peaks at
+    // 79MB of 100MB), and deferring it just moved the cost somewhere far more
+    // noticeable: pressing START froze the running game for ~5 seconds while
+    // the menu was built. A second of loading screen is the better trade.
+    EnsureIngameMenuInitialized();
 
     return true;
 }
