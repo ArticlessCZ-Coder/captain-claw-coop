@@ -26,6 +26,10 @@
 
 #ifdef MIYOO_MINI
 #include <unistd.h>   // alarm() - watchdog on a hanging shutdown
+#include <pthread.h>  // pthread_kill() - turn a hung main loop into a crash report
+#include <signal.h>
+#include <cstdio>
+#include "CrashHandler.h"
 #endif
 
 #ifdef MIYOO_MINI
@@ -36,6 +40,12 @@
 // nothing while things are fine, unlike the per-frame stat logging that had to
 // be removed for measuring itself.
 static SDL_atomic_t g_LastLoopTickMs;
+static pthread_t g_MainThread;
+
+// A hang this long is not slow work. Level loading, the longest blocking call
+// in the game, is one synchronous call that never reaches the top of StepLoop
+// and measured ~13 s on this SD card - so this has to sit well above that.
+static const uint32 kHangIsFatalMs = 45000;
 
 static int WatchdogThreadFn(void* /*pData*/)
 {
@@ -51,7 +61,25 @@ static int WatchdogThreadFn(void* /*pData*/)
         if (stalledFor > 3000 && lastTick != lastReportedTick)
         {
             LOG_ERROR("[WATCHDOG] main loop has not ticked in " + ToStr(stalledFor) + " ms");
+            // Rare enough to afford the cost, and the whole point is that this
+            // line survives the power cut a hung device usually ends with:
+            // line buffering only reaches the kernel's page cache.
+            fflush(stdout);
+            fsync(fileno(stdout));
             lastReportedTick = lastTick;
+        }
+
+        if (stalledFor > kHangIsFatalMs)
+        {
+            // A hang tells us nothing on its own - the device just sits there
+            // and the player pulls the power, taking the answer with it. Signal
+            // the *main* thread (not this one, which is merely watching): the
+            // crash handler then runs on the stuck thread and its backtrace
+            // names the exact call the game is stuck in. A hang becomes a crash
+            // report, which is the one thing we can actually read.
+            CrashHandler_SetContext("main loop hung, aborted by watchdog");
+            pthread_kill(g_MainThread, SIGABRT);
+            return 0;
         }
     }
 
@@ -143,6 +171,7 @@ bool BaseGameApp::Initialize(int argc, char** argv)
     m_IsRunning = true;
 
 #ifdef MIYOO_MINI
+    g_MainThread = pthread_self();
     SDL_AtomicSet(&g_LastLoopTickMs, (int)SDL_GetTicks());
     SDL_CreateThread(WatchdogThreadFn, "watchdog", NULL);
 #endif
@@ -386,6 +415,24 @@ int32 BaseGameApp::Run()
 
 void BaseGameApp::OnEvent(SDL_Event& event)
 {
+#ifdef MIYOO_MINI
+    // The handheld's MENU button - the one that opens the OS menu in emulators
+    // - sends HOME (see the key table in sdl2-miyoo-src's SDL_event_mmiyoo.c).
+    // Nothing in the engine binds it, so it did nothing at all: the only way
+    // back to the launcher was the in-game menu, and when that fails to appear
+    // the console has to be power cycled. Handled before the switch below so it
+    // works from anywhere - gameplay, menus, even a level load screen.
+    // m_IsRunning = false leaves the main loop normally, so Terminate() still
+    // runs and options are still saved; it is not a kill.
+    if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+        SDL_GetScancodeFromKey(event.key.keysym.sym) == SDL_SCANCODE_HOME)
+    {
+        LOG("MENU button pressed - quitting to the launcher");
+        m_IsRunning = false;
+        return;
+    }
+#endif
+
     switch (event.type)
     {
         case SDL_QUIT:
