@@ -441,6 +441,34 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
         LOG("[WARMUP] sounds: " + ToStr(warmedBytes) + " resources in " +
             ToStr(SDL_GetTicks() - warmupStartMs) + " ms");
     }
+
+    // Now the effect sprites, which is what the remaining stutter is made of:
+    // the [INGAME LOAD] trace shows an explosion's frames pulled off the SD
+    // card the first time a crate is smashed, the points/ammo art the first
+    // time something is picked up, the hit sparks the first time anything is
+    // struck. Small, level-agnostic, and none of it referenced by the level
+    // XML, so nothing loads it up front.
+    //
+    // This is the same set the two corrupting attempts targeted. It is being
+    // retried now (and only now) because the corruption they hit has since
+    // been found and fixed - it was the level palette being evicted from a
+    // full cache, not anything about images. If noise over correct geometry
+    // comes back with this, that conclusion was wrong and this goes out again.
+    {
+        const uint32 warmupStartMs = SDL_GetTicks();
+        ResourceCache* pResourceCache = g_pApp->GetResourceCache().get();
+
+        int32 warmedBytes = 0;
+        warmedBytes += pResourceCache->Preload("/GAME/IMAGES/EXPLOS/*", NULL);
+        warmedBytes += pResourceCache->Preload("/GAME/IMAGES/POINTS/*", NULL);
+        warmedBytes += pResourceCache->Preload("/GAME/IMAGES/CLAWHIT/*", NULL);
+        warmedBytes += pResourceCache->Preload("/GAME/IMAGES/ENEMYHIT/*", NULL);
+        warmedBytes += pResourceCache->Preload("/GAME/IMAGES/AMMO/*", NULL);
+        warmedBytes += pResourceCache->Preload("/GAME/IMAGES/INTERFACE/*", NULL);
+
+        LOG("[WARMUP] effect images: " + ToStr(warmedBytes) + " resources in " +
+            ToStr(SDL_GetTicks() - warmupStartMs) + " ms");
+    }
 #endif
 
     uint32 clawId = -1;
