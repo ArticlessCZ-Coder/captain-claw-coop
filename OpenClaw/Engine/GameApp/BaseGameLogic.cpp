@@ -393,58 +393,23 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     std::replace(palettePath.begin(), palettePath.end(), '\\', '/');
     g_pApp->SetCurrentPalette(PalResourceLoader::LoadAndReturnPal(palettePath.c_str()));
 
-#ifdef MIYOO_MINI
-    // A first attempt at warming up small effect/sound assets (hit sparks,
-    // pickup points, damage numbers, explosion frames, level trigger sounds)
-    // used ResourceCache::Preload() directly on these directories. That was
-    // bisected on-device to a real texture-content corruption bug (static-like
-    // noise over otherwise correctly shaped/positioned tiles/sprites),
-    // confirmed twice. The mechanism was never root-caused, but the one thing
-    // that stood out is that Preload() only forces PID *images* through
-    // GetHandle()/VLoadResource(), which for PidResourceLoader is a no-op
-    // (VUseRawFile()==true) - it caches raw bytes and stops there, never
-    // actually building the Image/SDL_Texture. Sounds don't have that
-    // property (WavResourceLoader::VUseRawFile()==false, so Preload() already
-    // fully decodes them into a Mix_Chunk) and are kept below unchanged.
-    //
-    // For images, this instead calls PidResourceLoader::LoadAndReturnImage()
-    // directly per file - the exact same call RenderComponent.cpp already
-    // makes for every actor's sprite directory - so texture creation goes
-    // through the one code path already proven correct elsewhere, rather than
-    // Preload()'s raw-only path that was never meant to build textures at all.
-    {
-        ResourceCache* pOriginalCache = g_pApp->GetResourceCache().get();
-        WapPal* pPalette = g_pApp->GetCurrentPalette();
-
-        static const char* imageDirs[] = {
-            "/GAME/IMAGES/EXPLOS",
-            "/GAME/IMAGES/POINTS",
-            "/GAME/IMAGES/ENEMYHIT",
-            "/GAME/IMAGES/CLAWHIT",
-            "/GAME/IMAGES/BULLETS",
-            "/GAME/IMAGES/INTERFACE/SMALLNUMBERS",
-            "/GAME/IMAGES/INTERFACE/SCORENUMBERS",
-            "/GAME/IMAGES/INTERFACE/HEALTHNUMBERS",
-        };
-        for (const char* imageDir : imageDirs)
-        {
-            for (std::string& filePath : pOriginalCache->GetAllFilesInDirectory(imageDir))
-            {
-                if (filePath.size() < 4 || filePath.compare(filePath.size() - 4, 4, ".pid") != 0)
-                {
-                    continue;
-                }
-                PidResourceLoader::LoadAndReturnImage(filePath.c_str(), pPalette);
-            }
-        }
-
-        pOriginalCache->Preload("/GAME/SOUNDS/*", NULL);
-        pOriginalCache->Preload("/CLAW/SOUNDS/*", NULL);
-
-        std::string levelSoundsPath = "/LEVEL" + ToStr(m_pCurrentLevel->GetLevelNumber()) + "/SOUNDS/*";
-        pOriginalCache->Preload(levelSoundsPath, NULL);
-    }
-#endif
+    // NOTE: two different attempts to warm up small effect/sound assets (hit
+    // sparks, pickup points, damage numbers, explosion frames, level trigger
+    // sounds) here during the loading screen have both been bisected on-device
+    // to the same real texture-content corruption bug (static-like noise over
+    // otherwise correctly shaped/positioned tiles/sprites):
+    //   1. ResourceCache::Preload() on the directories directly (raw-bytes-only
+    //      for PID images, VLoadResource() is a no-op).
+    //   2. PidResourceLoader::LoadAndReturnImage() called explicitly per file -
+    //      the same call RenderComponent.cpp already makes for every actor's
+    //      sprite directory - specifically to rule out #1's raw-only load path
+    //      as the cause. Corruption came back anyway.
+    // That rules out the loader API as the variable - the common factor in
+    // both attempts is just creating a burst of extra textures during the
+    // loading screen, before/alongside the per-actor sprite loading that
+    // follows below. Left out; do not re-attempt without a way to reproduce
+    // and inspect the corruption directly on real hardware, since guessing at
+    // the mechanism has cost two false starts already.
 
     uint32 clawId = -1;
     int actorIdx = 0;
