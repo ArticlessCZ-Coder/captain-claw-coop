@@ -43,7 +43,8 @@ bool PalResourceLoader::VLoadResource(char* rawBuffer, uint32 rawSize, std::shar
     return true;
 }
 
-WapPal* PalResourceLoader::LoadAndReturnPal(const char* resourceString)
+WapPal* PalResourceLoader::LoadAndReturnPal(const char* resourceString,
+    std::shared_ptr<ResourceHandle>* pOutHandle)
 {
     Resource resource(resourceString);
 
@@ -54,6 +55,11 @@ WapPal* PalResourceLoader::LoadAndReturnPal(const char* resourceString)
     {
         LOG_ERROR("Could not cast type to PalResourceExtraData. Check if PalResourceLoader is registered.");
         return NULL;
+    }
+
+    if (pOutHandle)
+    {
+        *pOutHandle = handle;
     }
 
     return extraData->GetPalette();

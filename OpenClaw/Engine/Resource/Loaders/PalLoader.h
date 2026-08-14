@@ -27,7 +27,12 @@ public:
     virtual uint32 VGetLoadedResourceSize(char* rawBuffer, uint32 rawSize) { return rawSize; }
     virtual bool VLoadResource(char* rawBuffer, uint32 rawSize, std::shared_ptr<ResourceHandle> handle);
 
-    static WapPal* LoadAndReturnPal(const char* resourceString);
+    // The returned WapPal* is owned by the cache entry it came from, so a
+    // caller that keeps it (the current level palette does, for the entire
+    // level) must keep the handle too - otherwise the entry is evictable and
+    // the palette can be freed out from under it. Pass pOutHandle to get it.
+    static WapPal* LoadAndReturnPal(const char* resourceString,
+        std::shared_ptr<ResourceHandle>* pOutHandle = NULL);
     static std::shared_ptr<PalResourceLoader> Create();
 };
 

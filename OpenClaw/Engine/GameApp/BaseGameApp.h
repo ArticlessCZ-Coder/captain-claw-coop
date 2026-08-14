@@ -219,6 +219,7 @@ class EventMgr;
 class BaseGameLogic;
 class HumanView;
 class ResourceCache;
+class ResourceHandle;
 class IResourceMgr;
 class Audio;
 
@@ -267,7 +268,18 @@ public:
     inline SDL_Renderer* GetRenderer() const { return m_pRenderer; }
     // TODO: Memory leak most likely
     inline WapPal* GetCurrentPalette() const { return m_pPalette; }
-    void SetCurrentPalette(WapPal* palette) { m_pPalette = palette; }
+    // The palette is a raw pointer into a ResourceCache entry's extra data, and
+    // it is read by every PID decode for the whole level. Nothing fetches it
+    // from the cache again after level load, so its LRU entry sits at the very
+    // tail and it is the first thing evicted once the cache fills - after which
+    // every sprite decodes its colours out of freed memory. Keeping the handle
+    // here pins the entry for as long as the pointer is in use. Pass the handle
+    // that the pointer came from; see PalResourceLoader::LoadAndReturnPal.
+    void SetCurrentPalette(WapPal* palette, std::shared_ptr<ResourceHandle> paletteHandle = nullptr)
+    {
+        m_pPalette = palette;
+        m_pPaletteHandle = paletteHandle;
+    }
     // Deprecated. Use GetResourceMgr()
     std::shared_ptr<ResourceCache> GetResourceCache() const;
     inline IResourceMgr* GetResourceMgr() const { return m_pResourceMgr; }
@@ -346,6 +358,7 @@ private:
     SDL_Window* m_pWindow;
     SDL_Renderer* m_pRenderer;
     WapPal* m_pPalette;
+    std::shared_ptr<ResourceHandle> m_pPaletteHandle;
 
     bool m_IsRunning;
     bool m_QuitRequested;

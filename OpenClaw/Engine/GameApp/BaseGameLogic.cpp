@@ -392,7 +392,13 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
 
     std::string palettePath = pLevelProperties->FirstChildElement("Palette")->GetText();
     std::replace(palettePath.begin(), palettePath.end(), '\\', '/');
-    g_pApp->SetCurrentPalette(PalResourceLoader::LoadAndReturnPal(palettePath.c_str()));
+    // Hold the palette's cache handle for as long as the palette pointer is in
+    // use - see SetCurrentPalette. Without this the entry is evictable and, as
+    // the one resource nothing ever touches through the cache again, it is
+    // first in line for it.
+    std::shared_ptr<ResourceHandle> pPaletteHandle;
+    WapPal* pPalette = PalResourceLoader::LoadAndReturnPal(palettePath.c_str(), &pPaletteHandle);
+    g_pApp->SetCurrentPalette(pPalette, pPaletteHandle);
 
     // NOTE: two different attempts to warm up small effect/sound assets (hit
     // sparks, pickup points, damage numbers, explosion frames, level trigger
