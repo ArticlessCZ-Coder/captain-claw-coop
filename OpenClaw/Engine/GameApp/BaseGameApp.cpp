@@ -416,19 +416,21 @@ int32 BaseGameApp::Run()
 void BaseGameApp::OnEvent(SDL_Event& event)
 {
 #ifdef MIYOO_MINI
-    // The handheld's MENU button - the one that opens the OS menu in emulators
-    // - sends HOME (see the key table in sdl2-miyoo-src's SDL_event_mmiyoo.c).
-    // Nothing in the engine binds it, so it did nothing at all: the only way
-    // back to the launcher was the in-game menu, and when that fails to appear
-    // the console has to be power cycled. Handled before the switch below so it
-    // works from anywhere - gameplay, menus, even a level load screen.
-    // m_IsRunning = false leaves the main loop normally, so Terminate() still
-    // runs and options are still saved; it is not a kill.
-    if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+    // MENU (which arrives as HOME) belongs to the system, not to the game.
+    // OnionOS runs a keymon daemon that reads /dev/input directly and gives
+    // that button its platform-wide meaning: a short press opens the
+    // GameSwitcher overlay, holding it exits to the launcher. Every other game
+    // on the device behaves that way.
+    //
+    // This used to quit the game outright on the first keydown, from back when
+    // a failing pause menu left no way out at all. That fixed the wrong layer:
+    // it overrode the system behaviour with a worse version of half of it. The
+    // pause menu works now, so the button goes back to doing what players
+    // expect - which means the game must not act on it, and must not consume
+    // it either.
+    if (event.type == SDL_KEYDOWN &&
         SDL_GetScancodeFromKey(event.key.keysym.sym) == SDL_SCANCODE_HOME)
     {
-        LOG("MENU button pressed - quitting to the launcher");
-        m_IsRunning = false;
         return;
     }
 #endif
