@@ -96,14 +96,24 @@ bool BaseGameLogic::Initialize()
     gameSaves.LoadFile();
     if (gameSaves.Error())
     {
-        LOG_ERROR("Error while loading " + savesFilePath
-             + ": " + std::string(gameSaves.ErrorDesc()));
-        return false;
+        // Not fatal. A missing or damaged saves file means "no progress yet",
+        // not "refuse to run": this used to end the process before anything was
+        // drawn, so a fresh install without the file could never start, and
+        // deleting it to reset progress was equally terminal. It is rewritten
+        // at the next checkpoint.
+        LOG_WARNING("Could not load " + savesFilePath + " (" +
+            std::string(gameSaves.ErrorDesc()) + ") - starting a new game");
+
+        m_pGameSaveMgr->InitializeNewGame();
+        return true;
     }
 
     if (!m_pGameSaveMgr->Initialize(gameSaves.RootElement()))
     {
-        return false;
+        LOG_WARNING("Saves file " + savesFilePath +
+            " could not be read - starting a new game");
+
+        m_pGameSaveMgr->InitializeNewGame();
     }
 
     return true;

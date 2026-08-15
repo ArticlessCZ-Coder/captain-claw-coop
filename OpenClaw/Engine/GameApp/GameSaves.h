@@ -266,6 +266,31 @@ public:
         return true;
     }
 
+    // A fresh game: level 1 at its start, nothing else unlocked. Used when the
+    // saves file is missing or unreadable, which used to be fatal - the game
+    // exited with "Failed to open file" before drawing anything, so a first
+    // install with no save file could not start at all, and deleting the file
+    // to reset progress bricked the game just as thoroughly.
+    void InitializeNewGame()
+    {
+        CheckpointSave startCheckpoint;
+        startCheckpoint.checkpointIdx = 0;
+        startCheckpoint.score = 0;
+        startCheckpoint.health = 100;
+        startCheckpoint.lives = 3;
+        startCheckpoint.bulletCount = 10;
+        startCheckpoint.magicCount = 5;
+        startCheckpoint.dynamiteCount = 3;
+
+        LevelSave levelSave;
+        levelSave.levelNumber = 1;
+        levelSave.levelName = "La Roca";
+        levelSave.checkpointMap[0] = startCheckpoint;
+
+        m_LevelSaveMap.clear();
+        m_LevelSaveMap[1] = levelSave;
+    }
+
     void InitializeWithAllLevels()
     {
         int lastLevel = 13;
