@@ -293,6 +293,18 @@ void BaseGameApp::StepLoop() {
 
 #ifdef MIYOO_MINI
     SDL_AtomicSet(&g_LastLoopTickMs, (int)SDL_GetTicks());
+
+    // Checked here rather than on key release, so the game quits the moment the
+    // hold is long enough and the player gets the feedback while still holding.
+    const uint32 kMenuHoldToExitMs = 800;
+    if ((m_MenuButtonHeldSinceMs != 0) &&
+        ((SDL_GetTicks() - m_MenuButtonHeldSinceMs) >= kMenuHoldToExitMs))
+    {
+        LOG("MENU held - exiting to the launcher");
+        m_MenuButtonHeldSinceMs = 0;
+        m_IsRunning = false;
+        return;
+    }
 #endif
 
     SDL_Event event;
@@ -416,21 +428,33 @@ int32 BaseGameApp::Run()
 void BaseGameApp::OnEvent(SDL_Event& event)
 {
 #ifdef MIYOO_MINI
-    // MENU (which arrives as HOME) belongs to the system, not to the game.
-    // OnionOS runs a keymon daemon that reads /dev/input directly and gives
-    // that button its platform-wide meaning: a short press opens the
-    // GameSwitcher overlay, holding it exits to the launcher. Every other game
-    // on the device behaves that way.
+    // MENU (which arrives as HOME) has to be handled here after all.
     //
-    // This used to quit the game outright on the first keydown, from back when
-    // a failing pause menu left no way out at all. That fixed the wrong layer:
-    // it overrode the system behaviour with a worse version of half of it. The
-    // pause menu works now, so the button goes back to doing what players
-    // expect - which means the game must not act on it, and must not consume
-    // it either.
+    // OnionOS gives that button its short-press-switcher / hold-to-exit
+    // meaning through the keymon daemon, but that only covers emulator games:
+    // for standalone ports the platform's own answer is the pressMenu2Kill
+    // helper, which a port's launch script starts and which simply pkill -9's
+    // the process. Leaving the button entirely to the system, as this did a
+    // moment ago, therefore made it do nothing at all.
+    //
+    // So: hold to exit, implemented here where the exit can be a clean one
+    // (m_IsRunning = false leaves the main loop, Terminate() runs, options are
+    // saved) rather than a kill. A short press is deliberately left alone -
+    // the GameSwitcher overlay expects to own the screen and the audio device
+    // while it runs, and this game is still holding both.
     if (event.type == SDL_KEYDOWN &&
         SDL_GetScancodeFromKey(event.key.keysym.sym) == SDL_SCANCODE_HOME)
     {
+        if (event.key.repeat == 0)
+        {
+            m_MenuButtonHeldSinceMs = SDL_GetTicks();
+        }
+        return;
+    }
+    if (event.type == SDL_KEYUP &&
+        SDL_GetScancodeFromKey(event.key.keysym.sym) == SDL_SCANCODE_HOME)
+    {
+        m_MenuButtonHeldSinceMs = 0;
         return;
     }
 #endif

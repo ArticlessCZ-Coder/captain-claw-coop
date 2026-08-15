@@ -361,6 +361,12 @@ private:
     std::shared_ptr<ResourceHandle> m_pPaletteHandle;
 
     bool m_IsRunning;
+
+#ifdef MIYOO_MINI
+    // SDL_GetTicks() at which MENU went down, 0 when it is not held. Holding it
+    // exits to the launcher - see the handling in OnEvent and StepLoop.
+    uint32 m_MenuButtonHeldSinceMs = 0;
+#endif
     bool m_QuitRequested;
     bool m_IsQuitting;
 

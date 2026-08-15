@@ -986,12 +986,21 @@ void ClawControllableComponent::VOnAnimationLooped(Animation* pAnimation)
         if (remainingLives < 0)
         {
             // Game over: the level stays on screen with the GAME OVER menu
-            // drawn over it, so there is no respawn to prepare for. The three
-            // calls below put Claw back on his feet - right before a respawn,
-            // wrong here, where it looked like he stood up the moment the
-            // caption appeared. Leave him on the last frame of the death
-            // animation instead, and leave him hidden if a special death
-            // effect (tar, water) hid him on the way out.
+            // drawn over it, so there is no respawn to prepare for. Skipping
+            // the animation reset below leaves Claw on the last frame of the
+            // death animation, instead of standing back up the moment the
+            // caption appears, and leaves him hidden if a special death effect
+            // (tar, water) hid him on the way out.
+            //
+            // The gravity and state resets still have to happen. Leaving
+            // m_State at ClawState_Dying wedges the whole death path:
+            // VOnHealthBelowZero returns immediately in that state, so a later
+            // fatal hit plays no death and never fires EventData_Claw_Died -
+            // Claw just keeps running around on the spikes. That is the same
+            // failure the comment in VOnHealthBelowZero describes, reached
+            // through m_State instead of through the animation name.
+            m_pPhysicsComponent->RestoreGravityScale();
+            m_State = ClawState_Standing;
             pAnimation->Pause();
             return;
         }
