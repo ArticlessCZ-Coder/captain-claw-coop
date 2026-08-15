@@ -589,6 +589,21 @@ void HumanView::RequestPlaySoundDelegate(IEventDataPtr pEventData)
             // All midi must be converted to MP3 or another web browser compatible formats
             return;
 #endif
+#ifdef MIYOO_MINI
+            // Nothing here can play a MIDI: SDL_mixer is built without a
+            // synth on this device on purpose (FluidSynth would drag in the
+            // whole JACK/PulseAudio stack), so every one of these ends in
+            // "Unrecognized audio format". Loading the file anyway costs a
+            // read off the SD card in the middle of a frame - which is the
+            // stutter felt the first time a powerup is picked up, since
+            // /GAME/MUSIC/POWERUP.XMI is fetched at that exact moment. Bail
+            // out before the load rather than after the failure.
+            if (!g_pApp->GetAudio()->IsMusicActive())
+            {
+                return;
+            }
+#endif
+
             shared_ptr<MidiFile> pMidiFile = MidiResourceLoader::LoadAndReturnMidiFile(pSoundInfo->soundToPlay.c_str());
             assert(pMidiFile != nullptr);
 

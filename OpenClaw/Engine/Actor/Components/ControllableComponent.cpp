@@ -975,11 +975,26 @@ void ClawControllableComponent::VOnAnimationLooped(Animation* pAnimation)
         shared_ptr<LifeComponent> pClawLifeComponent = MakeStrongPtr(m_pOwner->GetComponent<LifeComponent>());
         assert(pClawLifeComponent != nullptr);
 
+        const int32 remainingLives = pClawLifeComponent->GetLives() - 1;
+
         shared_ptr<EventData_Claw_Died> pEvent(new EventData_Claw_Died(
-            m_pOwner->GetGUID(), 
-            m_pPositionComponent->GetPosition(), 
-            pClawLifeComponent->GetLives() - 1));
+            m_pOwner->GetGUID(),
+            m_pPositionComponent->GetPosition(),
+            remainingLives));
         IEventMgr::Get()->VTriggerEvent(pEvent);
+
+        if (remainingLives < 0)
+        {
+            // Game over: the level stays on screen with the GAME OVER menu
+            // drawn over it, so there is no respawn to prepare for. The three
+            // calls below put Claw back on his feet - right before a respawn,
+            // wrong here, where it looked like he stood up the moment the
+            // caption appeared. Leave him on the last frame of the death
+            // animation instead, and leave him hidden if a special death
+            // effect (tar, water) hid him on the way out.
+            pAnimation->Pause();
+            return;
+        }
 
         SetCurrentPhysicsState();
         m_pPhysicsComponent->RestoreGravityScale();
