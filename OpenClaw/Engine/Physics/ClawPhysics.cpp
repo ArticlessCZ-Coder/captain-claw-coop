@@ -604,12 +604,56 @@ void ClawPhysics::VAddDynamicActor(WeakActorPtr pActor)
     fixtureDef.filter.categoryBits = CollisionFlag_Controller;
     pBody->CreateFixture(&fixtureDef);
 
-    bodyShape.m_p.Set(0, (b2BodySize.y / 2 - b2BodySize.x / 2) + PixelsToMeters(10));
-    fixtureDef.shape = &bodyShape;
+    b2PolygonShape polygonShape;
+
+    // Foot: a flat sole with chamfered lower corners.
+    //
+    // This used to be the lower half of a capsule - a circle as wide as Claw's
+    // shoulders - and that is what made him slide off the edge of platforms.
+    // Ground is a grid of axis-aligned boxes, so once his centre passed a
+    // platform corner the circle rested on that corner rather than on the flat
+    // top, and the contact normal tilted further with every step of the roll.
+    // Traced on the device, it swung from (0, -1) to (0.878, -0.478) over six
+    // frames while he slid off. The sideways speed comes out of the velocity
+    // solver, which is why nothing outside the shape could have fixed it:
+    // PhysicsComponent already zeroes velocity.x every frame, but it does so
+    // *before* the world steps, so the solver simply puts it back.
+    //
+    // The chamfer is not cosmetic. A plain box sole fixed the sliding and
+    // immediately traded it for the opposite problem: a flat edge catches on the
+    // vertical side of the neighbouring ground box as soon as it sinks a
+    // fraction of a pixel below the surface, so Claw would run on the spot
+    // against a "step" measured at 0.0 px tall - a seam between two tiles of
+    // equal height. It was intermittent, because how far the sole sinks in a
+    // given frame depends on approach speed and phase. The circle had been
+    // hiding that all along by tapering to a point; the chamfer restores it,
+    // while the flat middle keeps the contact normal vertical out to the corner.
+    // 8px is the tallest lip measured blocking him - the number to retune if
+    // either symptom comes back.
+    //
+    // Reaches down to where the circle's lowest point was (10px below the
+    // nominal body - that sets Claw's standing height, so it must not move) and
+    // up to the bottom of the torso box, leaving no uncovered band between the
+    // two for a thin ledge to poke into. As wide as the torso rather than the
+    // full body, so the foot can never be the part that catches on a wall.
+    const float footTop = (b2BodySize.y - b2BodySize.x) / 2;
+    const float footBottom = b2BodySize.y / 2 + PixelsToMeters(10);
+    const float footHalfWidth = (b2BodySize.x / 2) - PixelsToMeters(2);
+    const float footChamfer = PixelsToMeters(8);
+
+    const b2Vec2 footVertices[6] = {
+        b2Vec2(-footHalfWidth, footTop),
+        b2Vec2( footHalfWidth, footTop),
+        b2Vec2( footHalfWidth, footBottom - footChamfer),
+        b2Vec2( footHalfWidth - footChamfer, footBottom),
+        b2Vec2(-footHalfWidth + footChamfer, footBottom),
+        b2Vec2(-footHalfWidth, footBottom - footChamfer),
+    };
+    polygonShape.Set(footVertices, 6);
+    fixtureDef.shape = &polygonShape;
     //fixtureDef.friction = 100.0;
     pBody->CreateFixture(&fixtureDef);
 
-    b2PolygonShape polygonShape;
     polygonShape.SetAsBox((b2BodySize.x / 2) - PixelsToMeters(2), (b2BodySize.y - b2BodySize.x) / 2);
     fixtureDef.shape = &polygonShape;
     pBody->CreateFixture(&fixtureDef);
