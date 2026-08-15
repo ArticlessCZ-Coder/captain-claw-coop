@@ -384,8 +384,15 @@ void ClawControllableComponent::VUpdate(uint32 msDiff)
 // Interface for subclasses
 void ClawControllableComponent::VOnStartFalling()
 {
+    // Dying has to be checked here, like OnAttack, OnFire and CanMove already
+    // do. These are physics callbacks and they fire while Claw is drowning -
+    // the death sets ClawState_Dying, then the body shifts, this runs, and both
+    // the animation and the state are back to a living Claw. The player then
+    // kept running around inside the water, and the death never completed:
+    // logged as a second "health below zero" arriving with state=Falling.
     if (m_State == ClawState_JumpShooting ||
-        m_State == ClawState_JumpAttacking)
+        m_State == ClawState_JumpAttacking ||
+        m_State == ClawState_Dying)
     {
         return;
     }
@@ -396,6 +403,13 @@ void ClawControllableComponent::VOnStartFalling()
 
 void ClawControllableComponent::VOnLandOnGround(float fromHeight)
 {
+    // Same reason as VOnStartFalling: a landing reported mid-death would undo
+    // it and hand the controls back.
+    if (m_State == ClawState_Dying)
+    {
+        return;
+    }
+
     if (fromHeight > g_pApp->GetGlobalOptions()->clawMinFallHeight)
     {
         m_pClawAnimationComponent->SetAnimation("land");
@@ -417,6 +431,7 @@ void ClawControllableComponent::VOnStartJumping()
 {
     if (m_State == ClawState_JumpShooting ||
         m_State == ClawState_JumpAttacking ||
+        m_State == ClawState_Dying ||
         m_bFrozen)
     {
         return;
