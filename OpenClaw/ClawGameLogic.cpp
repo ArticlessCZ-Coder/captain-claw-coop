@@ -300,6 +300,14 @@ void ClawGameLogic::ModifyActorStatDelegate(IEventDataPtr pEventData)
         if (pCastEventData->AddToExistingStat())
         {
             pHealthComponent->AddHealth(pCastEventData->GetStatValue(), DamageType_None, Point(0, 0), INVALID_ACTOR_ID);
+#ifdef MIYOO_MINI
+            // The respawn restores health through this path, via a *queued*
+            // event. If it never arrives, Claw is left at zero health and no
+            // further damage can change it - so nothing ever notifies below
+            // zero again and he becomes unkillable. Record what it ended up as.
+            LOG("[DEATH] health stat " + ToStr(pCastEventData->GetStatValue()) +
+                " applied, health now " + ToStr(pHealthComponent->GetHealth()));
+#endif
         }
         else
         {
@@ -433,6 +441,21 @@ void ClawGameLogic::ClawDiedDelegate(IEventDataPtr pEventData)
 
     IEventMgr* pEventMgr = IEventMgr::Get();
     pEventMgr->VTriggerEvent(IEventDataPtr(new EventData_Modify_Player_Stat(pCastEventData->GetActorId(), PlayerStat_Lives, -1, true)));
+
+#ifdef MIYOO_MINI
+    LOG("[DEATH] Claw died, lives remaining: " + ToStr(pCastEventData->GetRemainingLives()));
+#endif
+
+    // Everything below respawns Claw: full health and a teleport back to the
+    // checkpoint. On the last life there is nothing to respawn into - the
+    // GAME OVER menu goes to the main menu and the level is torn down - and
+    // doing it anyway put a healthy, standing Claw back at the checkpoint
+    // behind the menu, which is what made the death pose "stand up" the moment
+    // the caption appeared.
+    if (pCastEventData->GetRemainingLives() < 0)
+    {
+        return;
+    }
 
     pEventMgr->VQueueEvent(IEventDataPtr(new EventData_Modify_Player_Stat(pCastEventData->GetActorId(), PlayerStat_Health, 1000, true)));
 

@@ -992,15 +992,14 @@ void ClawControllableComponent::VOnAnimationLooped(Animation* pAnimation)
             // caption appears, and leaves him hidden if a special death effect
             // (tar, water) hid him on the way out.
             //
-            // The gravity and state resets still have to happen. Leaving
-            // m_State at ClawState_Dying wedges the whole death path:
-            // VOnHealthBelowZero returns immediately in that state, so a later
-            // fatal hit plays no death and never fires EventData_Claw_Died -
-            // Claw just keeps running around on the spikes. That is the same
-            // failure the comment in VOnHealthBelowZero describes, reached
-            // through m_State instead of through the animation name.
+            // m_State deliberately stays ClawState_Dying: he is dead, and the
+            // GAME OVER menu only offers "end game", which tears the level down
+            // and builds a fresh Claw. Setting it back to standing was an
+            // attempt to keep the state machine unwedged, but the wedge came
+            // from somewhere else (see ClawGameLogic::ClawDiedDelegate, which
+            // used to respawn even on the last life), and a live state here
+            // just let the update loop put him back on his feet.
             m_pPhysicsComponent->RestoreGravityScale();
-            m_State = ClawState_Standing;
             pAnimation->Pause();
             return;
         }
@@ -1037,8 +1036,29 @@ bool ClawControllableComponent::IsAttackingOrShooting()
 
 void ClawControllableComponent::VOnHealthBelowZero(DamageType damageType, int sourceActorId)
 {
+#ifdef MIYOO_MINI
+    // The death path has now produced two separate "the second death does
+    // nothing" reports, and the log said nothing either time because a death
+    // is not recorded anywhere. These three lines make it decidable: whether
+    // the notification even arrives, what state it finds, and whether it is
+    // dropped by the guard below.
+    {
+        shared_ptr<HealthComponent> pHealth = MakeStrongPtr(m_pOwner->GetComponent<HealthComponent>());
+
+        LOG("[DEATH] health below zero: damageType=" + ToStr((int)damageType) +
+            ", state=" + ToStr((int)m_State) +
+            ", health=" + ToStr(pHealth ? pHealth->GetHealth() : -999));
+    }
+#endif
+
     if (m_State == ClawState_Dying)
     {
+#ifdef MIYOO_MINI
+        // If this ever shows up outside a game over, the state machine is
+        // wedged and no further death can happen - that is the bug where Claw
+        // keeps running around on the spikes.
+        LOG_WARNING("[DEATH] ignored - already in ClawState_Dying");
+#endif
         return;
     }
 
