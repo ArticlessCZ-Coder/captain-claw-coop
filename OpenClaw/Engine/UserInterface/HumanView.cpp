@@ -711,6 +711,28 @@ void HumanView::LoadGameDelegate(IEventDataPtr pEventData)
         int levelNumber = pCastEventData->GetLevelNumber();
         int checkpointNumber = pCastEventData->GetCheckpointNumber();
 
+        // Checked before anything is torn down. OpenClaw only implements levels
+        // up to lastImplementedLevel; the check for that used to sit below,
+        // after the menu and every screen element had already been thrown away,
+        // and it recovered by queueing Enter_Menu. That works when a finished
+        // level leads into an unimplemented one, because the game is not in the
+        // menu state then - but picking such a level *from* the menu left the
+        // game in GameState_Menu, where EnterMenuDelegate returns early with
+        // "Already in menu state. Skipping.". Nothing was left to draw or to
+        // take input: the game appeared to freeze.
+        if (levelNumber > g_pApp->GetDebugOptions()->lastImplementedLevel)
+        {
+            LOG_WARNING("Level " + ToStr(levelNumber) + " is not implemented (last implemented: " +
+                ToStr(g_pApp->GetDebugOptions()->lastImplementedLevel) + ") - staying in the menu");
+
+            if (g_pApp->GetGameLogic()->GetGameState() != GameState_Menu)
+            {
+                IEventMgr::Get()->VQueueEvent(IEventDataPtr(new EventData_Enter_Menu()));
+            }
+
+            return;
+        }
+
         // Reset Graphical representation of level
         m_ScreenElements.clear();
         m_pMenu.reset();
@@ -719,18 +741,12 @@ void HumanView::LoadGameDelegate(IEventDataPtr pEventData)
         m_pScene->AddChild(INVALID_ACTOR_ID, m_pCamera);
         m_pScene->SetCamera(m_pCamera);
 
-        // Go to menu after finishing last implemented level
-        if (levelNumber > g_pApp->GetDebugOptions()->lastImplementedLevel)
-        {
-            IEventMgr::Get()->VQueueEvent(IEventDataPtr(new EventData_Enter_Menu()));
-        }
-        else
-        {
-            shared_ptr<LevelData> pLevelData(new LevelData(levelNumber, isNewGame, checkpointNumber));
-            g_pApp->GetGameLogic()->SetLevelData(pLevelData);
+        // The unimplemented-level case is handled at the top, before anything
+        // is torn down.
+        shared_ptr<LevelData> pLevelData(new LevelData(levelNumber, isNewGame, checkpointNumber));
+        g_pApp->GetGameLogic()->SetLevelData(pLevelData);
 
-            g_pApp->GetGameLogic()->VChangeState(GameState_LoadingLevel);
-        }
+        g_pApp->GetGameLogic()->VChangeState(GameState_LoadingLevel);
     }
 }
 
