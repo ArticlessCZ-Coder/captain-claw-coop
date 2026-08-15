@@ -4,6 +4,12 @@
 #include "../SharedDefines.h"
 #include "BaseGameApp.h"
 
+// After SharedDefines.h on purpose: it defines a max() macro, and including
+// standard headers ahead of that breaks the definition.
+#include <cerrno>
+#include <climits>
+#include <cstdlib>
+
 #ifdef __EMSCRIPTEN__
 #define IS_SAVE_SUPPORTED false
 #else
@@ -14,6 +20,38 @@
 // as it works as intended
 
 const uint32 LEVELS_COUNT = 14;
+
+// Reads one number out of a save file without ever throwing.
+//
+// std::stoi throws on garbage (invalid_argument) and on anything outside int
+// (out_of_range), and nothing here catches either - so a single bad value in
+// SAVES.XML aborts the process before the menu appears, with no way for a
+// player to recover but deleting the file. That is not hypothetical: health is
+// stored unsigned while the engine lets it go negative, so one death wrote
+// <Health>4294967295</Health> and the game refused to start from then on.
+//
+// A save file is data the game wrote itself and may be truncated by a power
+// cut, so it gets parsed defensively: out-of-range or unparseable values fall
+// back to the default rather than taking the whole game down.
+inline uint32 ParseSaveValue(const char* text, uint32 fallback = 0)
+{
+    if (text == NULL)
+    {
+        return fallback;
+    }
+
+    errno = 0;
+    char* pEnd = NULL;
+    const long value = std::strtol(text, &pEnd, 10);
+
+    if ((pEnd == text) || (errno == ERANGE) || (value < 0) || (value > INT_MAX))
+    {
+        LOG_WARNING("Ignoring out of range value in save file: \"" + std::string(text) + "\"");
+        return fallback;
+    }
+
+    return (uint32)value;
+}
 
 // TODO: Should be data driven
 Point GetSpawnPosition(uint32 levelNumber, uint32 checkpointNumber);
@@ -51,31 +89,31 @@ struct CheckpointSave
 
         if (TiXmlElement* pElem = pCheckpointXml->FirstChildElement("CheckpointNumber"))
         {
-            checkpointIdx = std::stoi(pElem->GetText());
+            checkpointIdx = ParseSaveValue(pElem->GetText());
         }
         if (TiXmlElement* pElem = pCheckpointXml->FirstChildElement("Score"))
         {
-            score = std::stoi(pElem->GetText());
+            score = ParseSaveValue(pElem->GetText());
         }
         if (TiXmlElement* pElem = pCheckpointXml->FirstChildElement("Health"))
         {
-            health = std::stoi(pElem->GetText());
+            health = ParseSaveValue(pElem->GetText());
         }
         if (TiXmlElement* pElem = pCheckpointXml->FirstChildElement("Lives"))
         {
-            lives = std::stoi(pElem->GetText());
+            lives = ParseSaveValue(pElem->GetText());
         }
         if (TiXmlElement* pElem = pCheckpointXml->FirstChildElement("BulletCount"))
         {
-            bulletCount = std::stoi(pElem->GetText());
+            bulletCount = ParseSaveValue(pElem->GetText());
         }
         if (TiXmlElement* pElem = pCheckpointXml->FirstChildElement("MagicCount"))
         {
-            magicCount = std::stoi(pElem->GetText());
+            magicCount = ParseSaveValue(pElem->GetText());
         }
         if (TiXmlElement* pElem = pCheckpointXml->FirstChildElement("DynamiteCount"))
         {
-            dynamiteCount = std::stoi(pElem->GetText());
+            dynamiteCount = ParseSaveValue(pElem->GetText());
         }
 
         assert(checkpointIdx <= 2);
@@ -129,7 +167,7 @@ struct LevelSave
     {
         if (TiXmlElement* pElem = pLevelXml->FirstChildElement("LevelNumber"))
         {
-            levelNumber = std::stoi(pElem->GetText());
+            levelNumber = ParseSaveValue(pElem->GetText());
         }
 
         if (TiXmlElement* pElem = pLevelXml->FirstChildElement("LevelName"))

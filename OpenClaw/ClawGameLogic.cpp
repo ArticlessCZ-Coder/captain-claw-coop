@@ -395,7 +395,14 @@ void ClawGameLogic::CheckpointReachedDelegate(IEventDataPtr pEventData)
 
         checkpointSave.checkpointIdx = pCastEventData->GetSaveCheckpointNumber();
         checkpointSave.score = pScoreComponent->GetScore();
-        checkpointSave.health = pHealthComponent->GetHealth();
+        // HealthComponent keeps health as a signed value and lets it go below
+        // zero - that is how death is detected (BroadcastHealthChanged fires
+        // NotifyHealthBelowZero on newHealth <= 0). CheckpointSave stores it
+        // unsigned, so saving -1 straight through wrote 4294967295 into
+        // SAVES.XML, and loading that file then aborted the game at startup
+        // before the menu appeared. Landing on spikes is one way to get there.
+        const int32 healthToSave = pHealthComponent->GetHealth();
+        checkpointSave.health = (healthToSave > 0) ? (uint32)healthToSave : 0;
         checkpointSave.lives = pLifeComponent->GetLives();
         checkpointSave.bulletCount = pAmmoComponent->GetRemainingAmmo(AmmoType_Pistol);
         checkpointSave.magicCount = pAmmoComponent->GetRemainingAmmo(AmmoType_Magic);
