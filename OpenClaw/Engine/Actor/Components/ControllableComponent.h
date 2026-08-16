@@ -45,6 +45,10 @@ public:
     virtual bool VIsAttachedToRope() = 0;
 
     virtual bool CanMove() = 0;
+
+    // Ducking out of an attack animation early - see the Claw implementation.
+    // Default false: a controllable with no attack timing has nothing to break.
+    virtual bool CanDuckDuringAttack() const { return false; }
     virtual bool IsActorFrozen() = 0;
     virtual bool IsDucking() = 0;
 
@@ -77,6 +81,28 @@ protected:
 
     int m_MaxJumpHeight;
 };
+
+// How long Claw is immune after being hit. This is what stops an enemy stood
+// next to him from landing every single swing - in the 1997 original every
+// other one misses, which is precisely what keeps a melee enemy from locking
+// the player down.
+//
+// Measured on the device: a melee enemy swings every 754-788 ms. The old value
+// of 500 ms expired before the next swing arrived, so every one of them
+// connected. This has to outlast one swing without reaching the one after it,
+// which puts it between ~790 and ~1500 ms.
+//
+// Death tiles (spikes, water) ignore this by design - see HealthComponent.
+const int TAKE_DAMAGE_INVULNERABILITY_MS = 1000;
+
+// The reach of a sword swing, as a box centred SWORD_AREA_OFFSET_X ahead of
+// Claw. These two together decide where the swing does and does not connect:
+// it covers from (offset - width/2) behind him to (offset + width/2) in front,
+// so -25..+85 px as set here. The forward figure is the reach the engine has
+// always had; the rearward one is what stops an enemy that Claw is standing on
+// top of from being missed entirely.
+const int SWORD_AREA_OFFSET_X = 30;
+const int SWORD_AREA_WIDTH = 110;
 
 enum ClawState
 {
@@ -144,6 +170,19 @@ public:
     virtual bool VIsAttachedToRope() override { return m_State == ClawState_HoldingRope; }
 
     virtual bool CanMove() override;
+
+    // Ducking is the one input that may break an attack animation early, and
+    // only once the shot or swing has actually landed. Holding left or right
+    // does not: the original plays the firing animation out. Separate from
+    // CanMove for exactly that reason.
+    virtual bool CanDuckDuringAttack() const override
+    {
+        return !IsAttackControlLocked() &&
+            ((m_State == ClawState_Shooting) ||
+             (m_State == ClawState_Attacking) ||
+             (m_State == ClawState_DuckAttacking) ||
+             (m_State == ClawState_DuckShooting));
+    }
     virtual bool IsActorFrozen() override;
     virtual bool IsDucking() override;
     virtual void OnStand() override;

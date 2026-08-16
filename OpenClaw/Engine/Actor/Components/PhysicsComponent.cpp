@@ -388,8 +388,20 @@ void PhysicsComponent::VUpdate(uint32 msDiff)
         m_pPhysics->VScaleActor(m_pOwner->GetGUID(), 2.0);
     }
 
-    if (m_pControllableComponent && 
-        (!m_pControllableComponent->CanMove() || 
+    // Ducking out of an attack is excepted from the "cannot move" bail-out
+    // below. That branch throws the climb/duck request away and returns, so
+    // with CanMove() false for the whole firing animation the down press never
+    // reached OnDuck at all - this gate, not OnDuck, is why ducking under a
+    // shot was impossible. Holding a direction still cannot break the
+    // animation: only the duck request passes, and only once the shot or swing
+    // has landed.
+    const bool bDuckingOutOfAttack =
+        m_pControllableComponent &&
+        m_pControllableComponent->CanDuckDuringAttack() &&
+        (m_ClimbingSpeed.y > DBL_EPSILON);
+
+    if (m_pControllableComponent && !bDuckingOutOfAttack &&
+        (!m_pControllableComponent->CanMove() ||
         (m_pControllableComponent->IsDucking() && m_ClimbingSpeed.y > DBL_EPSILON)))
     {
         if (fabs(m_CurrentSpeed.x) > DBL_EPSILON)

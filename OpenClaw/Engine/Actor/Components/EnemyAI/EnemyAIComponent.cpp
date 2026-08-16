@@ -19,10 +19,22 @@
 
 const char* EnemyAIComponent::g_Name = "EnemyAIComponent";
 
+// The death arc. Launched at 700 px/s upwards against 1600 px/s^2 of gravity,
+// the body reaches its apex about 153 px up after 0.44 s and is back down past
+// where it started by 0.88 s - close to the 900 ms the old straight-line motion
+// took, so a kill still clears the screen at the same pace. The horizontal
+// speed is deliberately far under the vertical one: that ratio is what makes
+// the path read as half an ellipse rather than a lob, and it is what to reach
+// for when the body drifts too far sideways before it drops.
+static const double DEATH_LAUNCH_SPEED_PX_PER_S = -700.0;
+static const double DEATH_HORIZONTAL_SPEED_PX_PER_S = 190.0;
+static const double DEATH_GRAVITY_PX_PER_S2 = 1600.0;
+
 EnemyAIComponent::EnemyAIComponent()
     :
     m_bInitialized(false),
     m_bDead(false),
+    m_DeathVelocity(Point(0, 0)),
     m_bHasStateLock(true),
     m_TimeSinceLastSpeechSound(0),
     m_MinTimeIntervalForSpeechSound(0)
@@ -110,8 +122,15 @@ void EnemyAIComponent::VUpdate(uint32 msDiff)
 {
     if (m_bDead)
     {
-        // I want it to disappear after ~900ms
-        Point moveDelta((600 / 900.0 * msDiff), (600 / 900.0f * msDiff));
+        // The corpse used to travel down and to the right at a flat 666 px/s,
+        // whoever killed it and from wherever - straight off the corner of the
+        // screen. It now follows the arc set up in VOnHealthBelowZero: constant
+        // horizontal speed away from Claw, vertical speed under gravity, which
+        // draws the half ellipse up and over before it drops away.
+        const double seconds = msDiff / 1000.0;
+        m_DeathVelocity.y += DEATH_GRAVITY_PX_PER_S2 * seconds;
+
+        Point moveDelta(m_DeathVelocity.x * seconds, m_DeathVelocity.y * seconds);
         m_pPositionComponent->SetPosition(m_pPositionComponent->GetX() + moveDelta.x, m_pPositionComponent->GetY() + moveDelta.y);
 
         // This feels like a hack
@@ -125,7 +144,14 @@ void EnemyAIComponent::VUpdate(uint32 msDiff)
 
                 SDL_Rect renderRect = m_pRenderComponent->VGetPositionRect();
                 SDL_Rect cameraRect = pCamera->GetCameraRect();
-                if (!SDL_HasIntersection(&renderRect, &cameraRect))
+
+                // Only once it is on the way down. The old motion never left the
+                // screen upwards, so leaving the view meant "gone"; the arc
+                // climbs past the top edge on its way up, and destroying it
+                // there would cut the death short - splash sound and all - the
+                // moment the enemy popped above the camera.
+                const bool bIsFalling = m_DeathVelocity.y > 0.0;
+                if (bIsFalling && !SDL_HasIntersection(&renderRect, &cameraRect))
                 {
                     shared_ptr<EventData_Destroy_Actor> pEvent(new EventData_Destroy_Actor(m_pOwner->GetGUID()));
                     IEventMgr::Get()->VQueueEvent(pEvent);
@@ -178,6 +204,22 @@ void EnemyAIComponent::VOnHealthBelowZero(DamageType damageType, int sourceActor
     // HACK: This should be general like Subject/Observer but this is the only place so far
     // that the killed-by information is used
     StrongActorPtr pKiller = MakeStrongPtr(g_pApp->GetGameLogic()->VGetActor(sourceActorId));
+
+    // Throw the body away from whoever killed it. Without a killer to take a
+    // side from - a death by hazard, say - it keeps going the way it was facing
+    // is not knowable here either, so it goes right, as the engine always did.
+    double horizontalDir = 1.0;
+    if (pKiller != nullptr)
+    {
+        shared_ptr<PositionComponent> pKillerPosition = pKiller->GetPositionComponent();
+        if (pKillerPosition && (pKillerPosition->GetX() > m_pPositionComponent->GetX()))
+        {
+            horizontalDir = -1.0;
+        }
+    }
+    m_DeathVelocity = Point(horizontalDir * DEATH_HORIZONTAL_SPEED_PX_PER_S,
+        DEATH_LAUNCH_SPEED_PX_PER_S);
+
     if (pKiller != nullptr)
     {
         shared_ptr<ClawControllableComponent> pClaw = MakeStrongPtr(pKiller->GetComponent<ClawControllableComponent>());

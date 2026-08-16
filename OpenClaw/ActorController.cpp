@@ -139,7 +139,7 @@ bool ActorController::VOnKeyDown(SDL_Keycode key)
             HandleAction(ActionType_Change_Ammo_Type);
             return true;
         }
-        else if (SDL_GetScancodeFromKey(key) == SDL_SCANCODE_LSHIFT)
+        else if (SDL_GetScancodeFromKey(key) == SDL_SCANCODE_RCTRL)
         {
             HandleAction(ActionType_Change_Ammo_Type);
             return true;
@@ -157,7 +157,12 @@ bool ActorController::VOnKeyDown(SDL_Keycode key)
             HandleAction(ActionType_Attack);
             return true;
         }
-        else if (SDL_GetScancodeFromKey(key) == SDL_SCANCODE_LSHIFT)
+        // SELECT, not X. On the Miyoo, X is LSHIFT and SELECT is RCTRL (see
+        // SDL_event_mmiyoo.c) - and RCTRL was bound to nothing at all, while X
+        // sat on the face of the pad holding a menu action nobody presses
+        // mid-fight. X is now free for picking objects up, which is what the
+        // 1997 game has on that finger.
+        else if (SDL_GetScancodeFromKey(key) == SDL_SCANCODE_RCTRL)
         {
             HandleAction(ActionType_Change_Ammo_Type);
             return true;

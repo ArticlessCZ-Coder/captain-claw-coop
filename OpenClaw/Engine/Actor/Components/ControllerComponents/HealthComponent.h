@@ -53,6 +53,15 @@ private:
     bool m_IsController;
     bool m_bInvulnerable;
 
+    // An enemy hurts you two ways: its swing (DamageType_MeleeAttack) and the
+    // damage aura it carries (DamageType_None), which pulses on its own clock.
+    // The aura therefore fires the instant the post-hit invulnerability expires,
+    // so a single enemy lands two hits in quick succession where the original
+    // lands one. An aura tick from an actor that has already hurt you is ignored
+    // until its next attack cycle would have come round anyway.
+    int m_LastDamageSourceActorId;
+    uint32 m_LastDamageTimeMs;
+
     int32 m_MaxHealth;
     int32 m_CurrentHealth;
 };

@@ -82,7 +82,7 @@ ClawControllableComponent::ClawControllableComponent()
     m_LastState = ClawState_None;
     m_Direction = Direction_Right;
     m_IdleTime = 0;
-    m_TakeDamageDuration = 500; // TODO: Data drive
+    m_TakeDamageDuration = TAKE_DAMAGE_INVULNERABILITY_MS;
     m_TakeDamageTimeLeftMs = 0;
     m_bIsInBossFight = false;
     m_ThrowingTime = 0;
@@ -494,6 +494,17 @@ void ClawControllableComponent::VUpdate(uint32 msDiff)
         m_AttackCooldownMs = (msDiff >= m_AttackCooldownMs) ? 0 : (m_AttackCooldownMs - msDiff);
     }
 
+    // The lock has to run down too. It was set at the start of an attack and
+    // then never ticked, so IsAttackControlLocked() stayed true for the whole
+    // animation and only cleared when the *next* attack reset it - which is
+    // the entire reason ducking out of a shot never worked, through every
+    // version of this. The cooldown beside it was ticking all along, which is
+    // why the rate of attack behaved and the release did not.
+    if (m_AttackLockMs > 0)
+    {
+        m_AttackLockMs = (msDiff >= m_AttackLockMs) ? 0 : (m_AttackLockMs - msDiff);
+    }
+
     //LOG("State: " + ToStr((int)m_State));
 
     m_LastState = m_State;
@@ -528,6 +539,27 @@ void ClawControllableComponent::VOnLandOnGround(float fromHeight)
         return;
     }
 
+    // An attack pressed in the last moments of a fall started its animation and
+    // was then wiped by this landing before ever reaching its hit frame: no
+    // swing, no hitbox, no sound - the press simply vanished. That is the window
+    // where attacking "does nothing", and it is entirely a matter of how close
+    // to the ground the button was pressed.
+    //
+    // The swing itself is still owed to the player, so it is carried over and
+    // finished on the ground rather than dropped. m_AttackLockMs is what says
+    // the hit frame has not happened yet; once it has, the attack has done its
+    // work and an ordinary landing is correct.
+    const bool bCarryOverUnlandedAttack =
+        (m_State == ClawState_JumpAttacking) && (m_AttackLockMs > 0);
+
+    if (bCarryOverUnlandedAttack)
+    {
+        m_pClawAnimationComponent->SetAnimation("swipe");
+        m_State = ClawState_Attacking;
+        BeginAttackTiming();
+        return;
+    }
+
     if (fromHeight > g_pApp->GetGlobalOptions()->clawMinFallHeight)
     {
         m_pClawAnimationComponent->SetAnimation("land");
@@ -541,6 +573,19 @@ void ClawControllableComponent::VOnLandOnGround(float fromHeight)
         IEventMgr::Get()->VTriggerEvent(IEventDataPtr(
             new EventData_Request_Play_Sound(soundInfo)));
     }
+
+    // Landing replaces whatever animation was running, an unfinished jumpswipe
+    // included - but its timers were sized for the full animation and kept
+    // counting down against an attack that no longer exists. The first press
+    // after touching down was then swallowed by the leftover cooldown, and only
+    // the second one swung. The swing ended with the landing, so its clocks do
+    // too.
+    //
+    // This is not the movement case, which deliberately keeps the cooldown:
+    // walking out of a swipe is what made the sword spammable once control came
+    // back mid-animation. Here the attack is over, not merely interrupted.
+    m_AttackLockMs = 0;
+    m_AttackCooldownMs = 0;
 
     m_State = ClawState_Standing;
 }
@@ -943,14 +988,13 @@ void ClawControllableComponent::BeginAttackTiming()
 
     m_AttackCooldownMs = totalMs;
 
-    // Control comes back at the hit, but never before the attack has had time
-    // to read on screen. Without that floor "swipe" would unlock after 25 ms -
-    // its hitbox is on the very first frame - and could be cancelled before the
-    // player ever saw the swing. Measured on the device, this cuts the pistol's
-    // dead time from 500 ms to 80 while leaving magic (which spawns its
-    // projectile on the last frame anyway) exactly as it was.
-    const uint32 minimumLockMs = (totalMs * 2) / 5;
-    m_AttackLockMs = (msToHit > minimumLockMs) ? msToHit : minimumLockMs;
+    // Exactly up to the hit, with no floor under it. The original's rule is
+    // simply "the projectile exists, so Claw may duck", and a minimum lock -
+    // which this used to have, from back when the lock gated movement as well -
+    // delays that by a fixed slice of the animation and breaks the mechanic.
+    // Movement is no longer gated by this at all: holding a direction lets the
+    // animation play out, which is what the original does.
+    m_AttackLockMs = msToHit;
 }
 
 bool ClawControllableComponent::CanMove()
@@ -970,14 +1014,12 @@ bool ClawControllableComponent::CanMove()
     // spawned) - this extends the same treatment to standing, and to melee,
     // where the swing holds the controls well past the point the hitbox was
     // created and no case released early at all.
-    if (!IsAttackControlLocked() &&
-        (m_State == ClawState_Shooting ||
-         m_State == ClawState_Attacking ||
-         m_State == ClawState_DuckAttacking ||
-         m_State == ClawState_DuckShooting))
-    {
-        return true;
-    }
+    // Corrected against the original: releasing *all* control here let a held
+    // left or right cut the firing animation short and drop Claw into a walk.
+    // The 1997 game plays that animation out when the player holds a direction
+    // and only lets ducking break it, the moment the bullet is away. So the
+    // early release is for ducking alone - see CanDuckDuringAttack, which the
+    // duck path uses instead of this.
 
     if ((m_State == ClawState_Shooting && m_pClawAnimationComponent->GetCurrentAnimationName() != "predynamite") ||
         m_State == ClawState_Attacking ||
@@ -1160,6 +1202,14 @@ void ClawControllableComponent::VOnAnimationFrameChanged(Animation* pAnimation, 
             }
             position += positionOffset;
 
+            // The plain sword's damage area sits closer in than this; the magic
+            // swords keep the 60 px offset above, because that is where their
+            // projectile leaves Claw's hand and moving it would move the sprite.
+            Point swordAreaPosition = m_pPositionComponent->GetPosition();
+            swordAreaPosition.y += positionOffset.y;
+            swordAreaPosition.x += (m_Direction == Direction_Left)
+                ? -SWORD_AREA_OFFSET_X : SWORD_AREA_OFFSET_X;
+
             if (m_pPowerupComponent->HasPowerup(PowerupType_FireSword))
             {
                 ActorTemplates::CreateActor_Projectile(
@@ -1188,19 +1238,41 @@ void ClawControllableComponent::VOnAnimationFrameChanged(Animation* pAnimation, 
             {
                 int damage = 10;
 
-                // When Claw is ducking he deals 1/2 damage
+                // The stance the swing comes from decides its force, as in the
+                // 1997 original: half damage crouched, double in the air. The
+                // engine only ever had the crouched case - a jumping swipe was
+                // scored exactly like one from standing, and only its hitbox
+                // moved (see the offset above).
                 if (IsDucking())
                 {
                     damage = 5;
+                }
+                else if (animName == "jumpswipe")
+                {
+                    damage = 20;
                 }
                 if (m_pPowerupComponent->HasPowerup(PowerupType_Catnip))
                 {
                     damage = 100;
                 }
 
+                LOG("[SWORD] " + animName + ", damage " + ToStr(damage));
+
+                // The swing used to be a 50 px box centred 60 px ahead, so it
+                // covered 35..85 px in front of Claw and nothing nearer. An
+                // enemy body is 40 px wide, so once Claw was stood on top of one
+                // - his axis through its middle - that body spanned -20..20 and
+                // the box began 15 px past it: the swing passed straight through
+                // and hit nothing. Being too close was a way to miss.
+                //
+                // The box now starts at Claw's own body and keeps the same reach
+                // (SWORD_AREA_OFFSET_X - SWORD_AREA_WIDTH/2 = -25 behind,
+                // + width/2 = +85 in front), so the near gap is gone. For scale,
+                // the level 1 soldier swings a 110x40 area of his own; Claw's
+                // 50x25 was the smaller of the two.
                 ActorTemplates::CreateAreaDamage(
-                    position,
-                    Point(50, 25),
+                    swordAreaPosition,
+                    Point(SWORD_AREA_WIDTH, 25),
                     damage,
                     CollisionFlag_ClawAttack,
                     "Rectangle",
@@ -1423,6 +1495,28 @@ void ClawControllableComponent::VOnHealthChanged(int32 oldHealth, int32 newHealt
             (m_pOwner->GetGUID(), m_pPositionComponent->GetPosition()));
         IEventMgr::Get()->VQueueEvent(pEvent);*/
 
+#ifdef MIYOO_MINI
+        // The window after a hit is what stops an enemy stood next to Claw from
+        // landing every swing - in the original every other one misses, which
+        // is what keeps a melee enemy from locking the player down. Ours let
+        // them all through, so the window is shorter than their swing cadence.
+        // Log the gap between hits: the value below should be tuned to it, not
+        // guessed at.
+        {
+            static uint32 s_LastHitMs = 0;
+            const uint32 nowMs = SDL_GetTicks();
+
+            LOG("[HIT] damage " + ToStr(oldHealth - newHealth) +
+                ", type " + ToStr((int)damageType) +
+                ", " + ToStr(s_LastHitMs ? (int)(nowMs - s_LastHitMs) : -1) + " ms since previous" +
+                ", invulnerable for " + ToStr(m_TakeDamageDuration) + " ms" +
+                ", state " + ToStr((int)m_State) +
+                (m_pPhysicsComponent->IsOnGround() ? ", on ground" : ", airborne") +
+                ", from actor " + ToStr(sourceActorId));
+            s_LastHitMs = nowMs;
+        }
+#endif
+
         m_pHealthComponent->SetInvulnerable(true);
         m_TakeDamageTimeLeftMs = m_TakeDamageDuration;
         m_pPhysicsComponent->SetGravityScale(0.0f);
@@ -1447,6 +1541,15 @@ bool ClawControllableComponent::IsDucking()
 
 void ClawControllableComponent::OnDuck()
 {
+    // Ducking is allowed to break an attack animation - it is the only input
+    // that may, and the reason the follow-through frames stopped holding the
+    // controls at all. Not before the shot or swing has landed, though: until
+    // then the attack is in its committed frames.
+    if (IsAttackingOrShooting() && !CanDuckDuringAttack())
+    {
+        return;
+    }
+
     if (!IsDucking())
     {
         m_pClawAnimationComponent->SetAnimation("duck");
@@ -1488,14 +1591,14 @@ void ClawControllableComponent::VDetachFromRope()
 
 void ClawControllableComponent::BossFightStartedDelegate(IEventDataPtr pEvent)
 {
-    m_TakeDamageDuration = 500;
+    m_TakeDamageDuration = TAKE_DAMAGE_INVULNERABILITY_MS;
 
     m_bIsInBossFight = true;
 }
 
 void ClawControllableComponent::BossFightEndedDelegate(IEventDataPtr pEvent)
 {
-    m_TakeDamageDuration = 500;
+    m_TakeDamageDuration = TAKE_DAMAGE_INVULNERABILITY_MS;
 
     m_bIsInBossFight = false;
 }

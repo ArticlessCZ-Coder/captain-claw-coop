@@ -258,6 +258,15 @@ void ClawGameLogic::RequestChangeAmmoTypeDelegate(IEventDataPtr pEventData)
     AmmoType newAmmoType = AmmoType((pAmmoComponent->GetActiveAmmoType() + 1) % AmmoType_Max);
     pAmmoComponent->SetActiveAmmo(newAmmoType);
 
+    // Switching weapons made no sound at all - the HUD's ChangeAmmoType is an
+    // empty function, and nothing else along this path said anything. The 1997
+    // game uses the same click as moving between menu items.
+    {
+        SoundInfo soundInfo(SOUND_MENU_CHANGE_MENU_ITEM);
+        IEventMgr::Get()->VTriggerEvent(IEventDataPtr(
+            new EventData_Request_Play_Sound(soundInfo)));
+    }
+
     shared_ptr<EventData_Updated_Ammo_Type> pEvent(new EventData_Updated_Ammo_Type(pCastEventData->GetActorId(), newAmmoType));
     IEventMgr::Get()->VTriggerEvent(pEvent);
 }

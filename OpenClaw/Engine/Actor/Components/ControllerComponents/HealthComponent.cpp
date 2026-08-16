@@ -14,8 +14,16 @@ HealthComponent::HealthComponent()
     m_CurrentHealth(0),
     m_MaxHealth(10),
     m_IsController(false),
-    m_bInvulnerable(false)
+    m_bInvulnerable(false),
+    m_LastDamageSourceActorId(INVALID_ACTOR_ID),
+    m_LastDamageTimeMs(0)
 { }
+
+// How long an actor's damage aura stays suppressed after that same actor has
+// already hurt you. A melee enemy swings every 754-788 ms and, with the 1000 ms
+// post-hit window, connects every other swing - roughly every 1550 ms. Anything
+// shorter here and the aura simply fills the gap the missed swing left.
+static const uint32 SAME_SOURCE_AURA_SUPPRESSION_MS = 1500;
 
 bool HealthComponent::VInit(TiXmlElement* pData)
 {
@@ -54,6 +62,18 @@ void HealthComponent::AddHealth(int32 health, DamageType damageType, Point impac
         return;
     }
 
+    // Only the player has a state where two damage sources from one enemy read
+    // as unfair; enemies are hurt by exactly one thing at a time.
+    if (m_IsController && health < 0 && (damageType == DamageType_None) &&
+        (sourceActorId != INVALID_ACTOR_ID) && (sourceActorId == m_LastDamageSourceActorId))
+    {
+        const uint32 nowMs = SDL_GetTicks();
+        if ((nowMs - m_LastDamageTimeMs) < SAME_SOURCE_AURA_SUPPRESSION_MS)
+        {
+            return;
+        }
+    }
+
     if (g_pApp->GetGameCheats()->clawInvincible && health < 0)
     {
         if (MakeStrongPtr(m_pOwner->GetComponent<ClawControllableComponent>(ClawControllableComponent::g_Name)))
@@ -67,6 +87,12 @@ void HealthComponent::AddHealth(int32 health, DamageType damageType, Point impac
     {
         NotifyResistDamage(damageType, impactPoint);
         return;
+    }
+
+    if (health < 0)
+    {
+        m_LastDamageSourceActorId = sourceActorId;
+        m_LastDamageTimeMs = SDL_GetTicks();
     }
 
     int32 oldHealth = m_CurrentHealth;

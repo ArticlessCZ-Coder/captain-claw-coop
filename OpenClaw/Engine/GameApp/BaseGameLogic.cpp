@@ -447,6 +447,10 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
         warmedBytes += pResourceCache->Preload("/GAME/SOUNDS/*", NULL);
         warmedBytes += pResourceCache->Preload("/CLAW/SOUNDS/*", NULL);
         warmedBytes += pResourceCache->Preload(levelSounds, NULL);
+        // The menu click doubles as the weapon-switch sound in gameplay, so it
+        // is no longer a menu-only asset - without this the first press of
+        // SELECT reads it off the SD card mid-frame.
+        warmedBytes += pResourceCache->Preload("/STATES/MENU/SOUNDS/*", NULL);
 
         LOG("[WARMUP] sounds: " + ToStr(warmedBytes) + " resources in " +
             ToStr(SDL_GetTicks() - warmupStartMs) + " ms");

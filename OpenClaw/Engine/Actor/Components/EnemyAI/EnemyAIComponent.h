@@ -63,6 +63,12 @@ private:
 
     bool m_bInitialized;
     bool m_bDead;
+
+    // A killed enemy is thrown clear on a ballistic arc, the way the 1997 game
+    // does it: up and away from Claw through half an ellipse, then down and off
+    // the bottom of the screen still travelling the same way. Its physics body
+    // is destroyed the moment it dies, so the arc is integrated here.
+    Point m_DeathVelocity;
     bool m_bHasStateLock;
     EnemyStateMap m_StateMap;
 
