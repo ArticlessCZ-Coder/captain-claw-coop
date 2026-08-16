@@ -227,73 +227,11 @@ void ClawControllableComponent::VPostPostInit()
     g_pApp->GetGameLogic()->VGetGamePhysics()->VAddActorFixtureToBody(m_pOwner->GetGUID(), &fixtureDef);
 }
 
-void ClawControllableComponent::UpdateTeeterState()
-{
-    // Only while stood still on the ground: teetering mid-jump or mid-attack
-    // would just fight whatever animation is running.
-    const bool canTeeter =
-        ((m_State == ClawState_Standing) || (m_State == ClawState_Idle) || m_bIsTeetering) &&
-        m_pPhysicsComponent->IsOnGround() &&
-        !m_bFrozen;
-
-    bool isOnEdge = false;
-
-    if (canTeeter)
-    {
-        // Probe just past the toe on the side Claw is facing, and look for
-        // ground a short way below it. Claw's body is 40 wide, so half of it is
-        // 20; a few pixels beyond that is the lip he is stood on. The same
-        // downward-raycast trick the enemy AI uses to find its patrol borders.
-        const Point position = m_pPositionComponent->GetPosition();
-        const double probeX = position.x + ((m_Direction == Direction_Left) ? -26.0 : 26.0);
-        const double feetY = position.y + 45.0;
-
-        const Point from(probeX, feetY - 5.0);
-        const Point to(probeX, feetY + 30.0);
-
-        RaycastResult groundAhead = g_pApp->GetGameLogic()->VGetGamePhysics()->VRayCast(
-            from, to, CollisionFlag_Solid | CollisionFlag_Ground);
-
-        isOnEdge = !groundAhead.foundIntersection;
-    }
-
-    if (isOnEdge == m_bIsTeetering)
-    {
-        return;
-    }
-
-    m_bIsTeetering = isOnEdge;
-
-    if (isOnEdge)
-    {
-        // The "woow" is embedded in the ANI's frames, so playing the animation
-        // plays it - see the note in SoundStrings.h about Claw's sounds living
-        // in the anis.
-        m_pClawAnimationComponent->SetAnimation("teeter");
-    }
-    else if (m_State == ClawState_Standing || m_State == ClawState_Idle)
-    {
-        m_pClawAnimationComponent->SetAnimation("stand");
-    }
-}
-
 void ClawControllableComponent::VUpdate(uint32 msDiff)
 {
-    UpdateTeeterState();
-
     if (m_State == ClawState_Standing ||
         m_State == ClawState_Idle)
     {
-        // Teetering is its own idle: hold the idle timer rather than cutting to
-        // the idle animation and one of Claw's idle quotes on top of it. Only
-        // this branch is skipped - the damage and powerup timers below still
-        // have to run.
-        if (m_bIsTeetering)
-        {
-            m_IdleTime = 0;
-        }
-        else
-        {
         m_IdleTime += msDiff;
         if (m_IdleTime > g_pApp->GetGlobalOptions()->idleSoundQuoteIntervalMs)
         {
@@ -314,7 +252,6 @@ void ClawControllableComponent::VUpdate(uint32 msDiff)
 
             m_State = ClawState_Idle;
             m_IdleTime = 0;
-        }
         }
     }
     else
