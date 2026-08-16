@@ -1088,6 +1088,49 @@ void PhysicsComponent::RemoveOverlappingGround(const b2Fixture* pGround)
     LOG_WARNING("Could not remove overlapping ground - no such fixture found")
 }
 
+bool PhysicsComponent::GetGroundExtent(double& outLeftPx, double& outRightPx) const
+{
+    bool found = false;
+
+    for (const b2Fixture* pGround : m_OverlappingGroundsList)
+    {
+        if (pGround == NULL)
+        {
+            continue;
+        }
+
+        const b2Body* pBody = pGround->GetBody();
+        const b2Shape* pShape = pGround->GetShape();
+        if ((pBody == NULL) || (pShape == NULL) || (pShape->GetType() != b2Shape::e_polygon))
+        {
+            continue;
+        }
+
+        // Transformed shape vertices, not the fixture's broadphase AABB: that
+        // one is deliberately fattened by Box2D, which here would report the
+        // platform as wider than it is and move the edge by several pixels.
+        const b2PolygonShape* pPolygon = static_cast<const b2PolygonShape*>(pShape);
+        for (int32 vertexIdx = 0; vertexIdx < pPolygon->m_count; vertexIdx++)
+        {
+            const b2Vec2 world = b2Mul(pBody->GetTransform(), pPolygon->m_vertices[vertexIdx]);
+            const double x = world.x * METERS_TO_PIXELS;
+
+            if (!found)
+            {
+                outLeftPx = outRightPx = x;
+                found = true;
+            }
+            else
+            {
+                if (x < outLeftPx) { outLeftPx = x; }
+                if (x > outRightPx) { outRightPx = x; }
+            }
+        }
+    }
+
+    return found;
+}
+
 void PhysicsComponent::AddOverlappingKinematicBody(const b2Body* pBody)
 {
     if (std::find(m_OverlappingKinematicBodiesList.begin(), m_OverlappingKinematicBodiesList.end(), pBody) == m_OverlappingKinematicBodiesList.end())
