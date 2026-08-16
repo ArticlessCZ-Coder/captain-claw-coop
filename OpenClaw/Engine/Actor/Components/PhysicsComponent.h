@@ -111,6 +111,15 @@ public:
     void AddOverlappingGround(const b2Fixture* pGround);
     void RemoveOverlappingGround(const b2Fixture* pGround);
 
+    // Horizontal extent, in pixels, of the ground currently under the actor's
+    // feet - the union of every ground fixture he is in contact with. Returns
+    // false when he is not stood on anything.
+    //
+    // Reads the contact list Box2D has already handed us rather than asking the
+    // world anything. A raycast from inside VUpdate corrupted the heap: that is
+    // mid-step, where the world is not in a state to be queried.
+    bool GetGroundExtent(double& outLeftPx, double& outRightPx) const;
+
     void AddOverlappingKinematicBody(const b2Body* pBody);
     void RemoveOverlappingKinematicBody(const b2Body* pBody);
 
