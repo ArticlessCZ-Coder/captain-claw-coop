@@ -245,20 +245,65 @@ void ClawControllableComponent::UpdateTeeterState()
 
         if (m_pPhysicsComponent->GetGroundExtent(groundLeft, groundRight))
         {
-            // Claw's body is 40 wide, so his centre crossing the lip means half
-            // of him is over thin air - which is the pose the original teeters
-            // in. Enter and leave on different thresholds: right at the lip the
-            // contact list flickers between one ground tile and none, and a
-            // single threshold restarts the animation every few frames (that is
-            // the "he waves an arm and gives up" from the first attempt).
+            // How much of the sole still has ground under it. Measuring the
+            // overlap rather than comparing the centre against the lip is what
+            // makes this reachable at all: the chamfer on the sole (added so
+            // Claw can cross the seams between ground tiles) slides him off as
+            // soon as he is far enough out for a centre test to fire, so that
+            // pose never lasted a frame.
             const double centreX = m_pPositionComponent->GetPosition().x;
-            const double enterMargin = 0.0;
-            const double leaveMargin = 8.0;
-            const double margin = m_bIsTeetering ? leaveMargin : enterMargin;
+            const double halfWidth = m_pPhysicsComponent->GetBodyWidth() / 2.0;
+            const double soleLeft = centreX - halfWidth;
+            const double soleRight = centreX + halfWidth;
 
-            isOverEdge =
-                (centreX > (groundRight - margin)) ||
-                (centreX < (groundLeft + margin));
+            // Written out rather than with std::min/std::max: SharedDefines.h
+            // defines a max() macro, which breaks those at the call site.
+            const double overlapRight = (soleRight < groundRight) ? soleRight : groundRight;
+            const double overlapLeft = (soleLeft > groundLeft) ? soleLeft : groundLeft;
+            const double supported = overlapRight - overlapLeft;
+            const double supportedFraction = supported / (halfWidth * 2.0);
+
+            // Enter with half the sole hanging, leave once clearly back on -
+            // one threshold makes the animation restart every few frames right
+            // at the lip, which is the arm-wave that gave up immediately.
+            const double enterBelow = 0.55;
+            const double leaveAbove = 0.75;
+
+            isOverEdge = m_bIsTeetering
+                ? (supportedFraction < leaveAbove)
+                : (supportedFraction < enterBelow);
+
+#ifdef MIYOO_MINI
+            // Rate-limited, and only near an edge: enough to check the numbers
+            // on device without writing a line every frame.
+            {
+                static uint32 s_LastLogMs = 0;
+                const uint32 nowMs = SDL_GetTicks();
+
+                if ((supportedFraction < 0.9) && ((nowMs - s_LastLogMs) > 400))
+                {
+                    s_LastLogMs = nowMs;
+                    LOG("[TEETER] supported " + ToStr((int)(supportedFraction * 100)) + "%" +
+                        ", centre " + ToStr((int)centreX) +
+                        ", ground " + ToStr((int)groundLeft) + ".." + ToStr((int)groundRight) +
+                        ", teetering " + std::string(m_bIsTeetering ? "yes" : "no"));
+                }
+            }
+#endif
+        }
+    }
+
+    if (isOverEdge)
+    {
+        // Hold him there. The chamfered sole turns the lip into a slope and
+        // gravity walks him off it, so without this the wobble is not a pose
+        // the player can stand in - it ends by itself, sideways, which is
+        // exactly what it did. Zeroing only the horizontal velocity leaves the
+        // fall itself untouched, and any input from the player overwrites it.
+        const Point velocity = m_pPhysicsComponent->GetVelocity();
+        if (fabs(velocity.x) > DBL_EPSILON)
+        {
+            m_pPhysicsComponent->SetVelocity(Point(0.0, velocity.y));
         }
     }
 
@@ -541,11 +586,18 @@ void ClawControllableComponent::VOnStopMoving()
         return;
     }
 
-    if (m_pClawAnimationComponent->GetCurrentAnimationName() != "land")
+    // Teetering is excepted for the same reason "land" is: this runs from the
+    // physics poll on every frame Claw is stood still on the ground, so it
+    // overwrites any animation that is supposed to hold while he stands. It is
+    // what made the wobble invisible - and holding him on the lip (zeroing his
+    // horizontal velocity) made it worse, because that guarantees the "stopped
+    // and on ground" test fires every single frame.
+    if ((m_pClawAnimationComponent->GetCurrentAnimationName() != "land") &&
+        !m_bIsTeetering)
     {
         m_pClawAnimationComponent->SetAnimation("stand");
     }
-    
+
     m_State = ClawState_Standing;
 }
 
