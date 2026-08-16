@@ -171,14 +171,6 @@ private:
     void BossFightEndedDelegate(IEventDataPtr pEvent);
 
     void SetCurrentPhysicsState();
-
-    // The 1997 original wobbles ("teeter") when Claw stops with half of himself
-    // hanging over the lip of a platform, and holds that pose until the player
-    // steps back or drops off. The animation and its sound are in CLAW.REZ and
-    // already loaded; nothing ever played them.
-    void UpdateTeeterState();
-
-    bool m_bIsTeetering = false;
     bool IsAttackingOrShooting();
 
     bool m_bIsInBossFight;
