@@ -171,6 +171,11 @@ private:
     void BossFightEndedDelegate(IEventDataPtr pEvent);
 
     void SetCurrentPhysicsState();
+
+    // The 1997 original plays a wobble ("teeter") when Claw is stood right on
+    // the lip of a platform. The animation and its sound are in CLAW.REZ and
+    // are already loaded - nothing ever played them.
+    void UpdateTeeterState();
     bool IsAttackingOrShooting();
 
     bool m_bIsInBossFight;
@@ -203,6 +208,10 @@ private:
     std::vector<std::string> m_TakeDamageSoundList;
     std::vector<std::string> m_IdleQuoteSoundList;
     uint32 m_IdleTime;
+
+    // True while Claw is stood on the very lip of a platform and playing the
+    // "teeter" animation - see UpdateTeeterState.
+    bool m_bIsTeetering = false;
 
     unique_ptr<PrimeSearch> m_pIdleQuotesSequence;
 
