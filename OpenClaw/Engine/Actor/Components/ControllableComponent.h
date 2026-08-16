@@ -183,6 +183,23 @@ private:
     ClawState m_State;
     ClawState m_LastState;
 
+    // An attack has two independent clocks, and conflating them is what the
+    // engine used to do - a single m_State meant "still attacking", so control
+    // and rate of attack came back at the same moment, at the end of the
+    // animation. Kept apart here:
+    //
+    //   m_AttackLockMs      - how long the player stays locked out of moving
+    //   m_AttackCooldownMs  - how long until another attack may start
+    //
+    // The cooldown cannot be derived from m_State any more, because moving
+    // overwrites it; that is precisely how the sword became spammable once
+    // control was handed back early.
+    uint32 m_AttackLockMs;
+    uint32 m_AttackCooldownMs;
+
+    void BeginAttackTiming();
+    bool IsAttackControlLocked() const { return m_AttackLockMs > 0; }
+
     std::vector<std::string> m_TakeDamageSoundList;
     std::vector<std::string> m_IdleQuoteSoundList;
     uint32 m_IdleTime;

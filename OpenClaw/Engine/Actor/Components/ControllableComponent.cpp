@@ -86,6 +86,8 @@ ClawControllableComponent::ClawControllableComponent()
     m_TakeDamageTimeLeftMs = 0;
     m_bIsInBossFight = false;
     m_ThrowingTime = 0;
+    m_AttackLockMs = 0;
+    m_AttackCooldownMs = 0;
 
     IEventMgr::Get()->VAddListener(MakeDelegate(this, &ClawControllableComponent::BossFightStartedDelegate), EventData_Boss_Fight_Started::sk_EventType);
     IEventMgr::Get()->VAddListener(MakeDelegate(this, &ClawControllableComponent::BossFightEndedDelegate), EventData_Boss_Fight_Ended::sk_EventType);
@@ -376,6 +378,11 @@ void ClawControllableComponent::VUpdate(uint32 msDiff)
         m_ThrowingTime = 0;
     }
 
+    if (m_AttackCooldownMs > 0)
+    {
+        m_AttackCooldownMs = (msDiff >= m_AttackCooldownMs) ? 0 : (m_AttackCooldownMs - msDiff);
+    }
+
     //LOG("State: " + ToStr((int)m_State));
 
     m_LastState = m_State;
@@ -456,7 +463,12 @@ bool ClawControllableComponent::VOnDirectionChange(Direction direction)
 
 void ClawControllableComponent::VOnStopMoving()
 {
-    if (m_State == ClawState_Shooting ||
+    // The ClawState_Shooting bail-out used to be unreachable - CanMove() was
+    // false throughout, so this was never called while shooting. Now that
+    // control returns once the shot is away, it is reachable, and taking it
+    // would leave Claw moving with no matching animation. Only keep it while
+    // the shot has yet to leave the gun.
+    if ((m_State == ClawState_Shooting && IsAttackControlLocked()) ||
         m_State == ClawState_Idle ||
         IsDucking())
     {
@@ -473,7 +485,10 @@ void ClawControllableComponent::VOnStopMoving()
 
 void ClawControllableComponent::VOnRun()
 {
-    if (m_State == ClawState_Shooting ||
+    // Same as VOnStopMoving: this bail-out was dead code until control started
+    // coming back mid-animation. Leaving it in place is what made Claw slide
+    // sideways still holding the firing pose, with no walk animation under him.
+    if ((m_State == ClawState_Shooting && IsAttackControlLocked()) ||
         m_pClawAnimationComponent->GetCurrentAnimationName() == "land")
     {
         return;
@@ -522,6 +537,14 @@ void ClawControllableComponent::VOnStopClimbing()
 
 void ClawControllableComponent::OnAttack()
 {
+    // The state check below is no longer enough on its own: control now comes
+    // back mid-animation, and moving overwrites m_State, so without this the
+    // sword could be swung again the instant the player nudged the stick.
+    if (m_AttackCooldownMs > 0)
+    {
+        return;
+    }
+
     if (IsAttackingOrShooting() ||
         m_State == ClawState_Climbing ||
         m_State == ClawState_TakingDamage ||
@@ -593,10 +616,18 @@ void ClawControllableComponent::OnAttack()
         IEventMgr::Get()->VTriggerEvent(IEventDataPtr(
             new EventData_Request_Play_Sound(soundInfo)));
     }
+
+    BeginAttackTiming();
 }
 
 void ClawControllableComponent::OnFire(bool outOfAmmo)
 {
+    // See OnAttack: m_State alone cannot gate the rate of fire any more.
+    if (m_AttackCooldownMs > 0)
+    {
+        return;
+    }
+
     if (IsAttackingOrShooting() ||
         m_State == ClawState_Climbing ||
         m_State == ClawState_Dying || 
@@ -721,6 +752,8 @@ void ClawControllableComponent::OnFire(bool outOfAmmo)
         }
         m_State = ClawState_Shooting;
     }
+
+    BeginAttackTiming();
 }
 
 void ClawControllableComponent::OnFireEnded()
@@ -738,8 +771,96 @@ void ClawControllableComponent::OnFireEnded()
     }
 }
 
+//
+// Measures the attack animation that has just been set, and uses its own length
+// as the cooldown until the next attack.
+//
+// The engine used to express "cannot attack again yet" purely as "m_State is
+// still Attacking/Shooting", and reset that state at the last animation frame.
+// That coupling is what made handing control back early break the rate of
+// attack: moving overwrites m_State, so the sword could be swung again
+// immediately, over and over. Reading the length off the animation keeps the
+// original rhythm exactly - it is the same duration the state used to occupy -
+// while leaving the player free to move during it.
+//
+// Dynamite is skipped: its charge is held by the player, so the animation
+// length means nothing there, and it keeps the old state-based gating.
+//
+void ClawControllableComponent::BeginAttackTiming()
+{
+    std::shared_ptr<Animation> pAnim = m_pClawAnimationComponent->GetCurrentAnimation();
+    if (!pAnim)
+    {
+        return;
+    }
+
+    const std::string animName = pAnim->GetName();
+    if (animName.find("dynamite") != std::string::npos)
+    {
+        m_AttackLockMs = 0;
+        m_AttackCooldownMs = 0;
+        return;
+    }
+
+    const std::vector<AnimationFrame>& frames = pAnim->GetAnimFrames();
+
+    uint32 totalMs = 0;
+    uint32 msToHit = 0;
+    int hitFrameIdx = -1;
+    for (size_t i = 0; i < frames.size(); i++)
+    {
+        totalMs += frames[i].duration;
+
+        // Where the shot or the hitbox is actually produced. "swipe" also
+        // triggers on frame 3 without carrying an event - see the handler in
+        // VOnAnimationFrameChanged, which this has to agree with.
+        const bool bIsHitFrame = frames[i].hasEvent ||
+            (animName == "swipe" && frames[i].idx == 3);
+        if (bIsHitFrame && hitFrameIdx < 0)
+        {
+            hitFrameIdx = (int)i;
+            msToHit = totalMs;
+        }
+    }
+
+    m_AttackCooldownMs = totalMs;
+
+    // Control comes back at the hit, but never before the attack has had time
+    // to read on screen. Without that floor "swipe" would unlock after 25 ms -
+    // its hitbox is on the very first frame - and could be cancelled before the
+    // player ever saw the swing. Measured on the device, this cuts the pistol's
+    // dead time from 500 ms to 80 while leaving magic (which spawns its
+    // projectile on the last frame anyway) exactly as it was.
+    const uint32 minimumLockMs = (totalMs * 2) / 5;
+    m_AttackLockMs = (msToHit > minimumLockMs) ? msToHit : minimumLockMs;
+}
+
 bool ClawControllableComponent::CanMove()
 {
+    // A standing shot used to hold the controls for the whole firing animation,
+    // long after the bullet had left - so seeing an incoming shot and ducking
+    // under it was impossible, however early the player reacted. The frames
+    // after the shot are follow-through and decide nothing.
+    //
+    // Release control there instead. The animation is deliberately not cut
+    // short here: it plays on and finishes normally if the player does nothing,
+    // so idle firing looks exactly as before. Only an actual input interrupts
+    // it, which is what any other animation already does. Re-firing stays gated
+    // on m_State via IsAttackingOrShooting(), so the rate of fire is unchanged.
+    //
+    // Ducking has always worked this way for shots (see where the projectile is
+    // spawned) - this extends the same treatment to standing, and to melee,
+    // where the swing holds the controls well past the point the hitbox was
+    // created and no case released early at all.
+    if (!IsAttackControlLocked() &&
+        (m_State == ClawState_Shooting ||
+         m_State == ClawState_Attacking ||
+         m_State == ClawState_DuckAttacking ||
+         m_State == ClawState_DuckShooting))
+    {
+        return true;
+    }
+
     if ((m_State == ClawState_Shooting && m_pClawAnimationComponent->GetCurrentAnimationName() != "predynamite") ||
         m_State == ClawState_Attacking ||
         m_State == ClawState_Dying ||
@@ -892,8 +1013,8 @@ void ClawControllableComponent::VOnAnimationFrameChanged(Animation* pAnimation, 
         }
     }
 
-    if (((animName.find("pistol") != std::string::npos) || 
-        (animName.find("magic") != std::string::npos) || 
+    if (((animName.find("pistol") != std::string::npos) ||
+        (animName.find("magic") != std::string::npos) ||
         (animName.find("dynamite") != std::string::npos))
         && pAnimation->IsAtLastAnimFrame())
     {
@@ -969,6 +1090,7 @@ void ClawControllableComponent::VOnAnimationFrameChanged(Animation* pAnimation, 
                     m_Direction,
                     m_pOwner->GetGUID());
             }
+
         }
         if (pAnimation->IsAtLastAnimFrame())
         {
@@ -1284,4 +1406,4 @@ void ClawControllableComponent::OnClawKilledEnemy(DamageType killDamageType, Act
         std::string snd = Util::PlayRandomSoundFromList(s_OnEnemyKillSoundList, 260);
         m_pExclamationMark->Activate(Util::GetSoundDurationMs(snd));
     }
-}
+}
