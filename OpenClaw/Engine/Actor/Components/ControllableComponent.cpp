@@ -273,7 +273,7 @@ void ClawControllableComponent::UpdateTeeterState()
                 ? (supportedFraction < leaveAbove)
                 : (supportedFraction < enterBelow);
 
-#ifdef MIYOO_MINI
+#ifdef CLAW_COMBAT_DIAGNOSTICS
             // Rate-limited, and only near an edge: enough to check the numbers
             // on device without writing a line every frame.
             {
@@ -1256,7 +1256,9 @@ void ClawControllableComponent::VOnAnimationFrameChanged(Animation* pAnimation, 
                     damage = 100;
                 }
 
+#ifdef CLAW_COMBAT_DIAGNOSTICS
                 LOG("[SWORD] " + animName + ", damage " + ToStr(damage));
+#endif
 
                 // The swing used to be a 50 px box centred 60 px ahead, so it
                 // covered 35..85 px in front of Claw and nothing nearer. An
@@ -1495,7 +1497,7 @@ void ClawControllableComponent::VOnHealthChanged(int32 oldHealth, int32 newHealt
             (m_pOwner->GetGUID(), m_pPositionComponent->GetPosition()));
         IEventMgr::Get()->VQueueEvent(pEvent);*/
 
-#ifdef MIYOO_MINI
+#ifdef CLAW_COMBAT_DIAGNOSTICS
         // The window after a hit is what stops an enemy stood next to Claw from
         // landing every swing - in the original every other one misses, which
         // is what keeps a melee enemy from locking the player down. Ours let

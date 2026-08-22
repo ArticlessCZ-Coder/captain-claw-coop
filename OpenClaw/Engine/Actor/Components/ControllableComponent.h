@@ -93,6 +93,16 @@ protected:
 // which puts it between ~790 and ~1500 ms.
 //
 // Death tiles (spikes, water) ignore this by design - see HealthComponent.
+
+// Combat diagnostics: [HIT] (every hit on Claw, with its source, gap and
+// stance), [SWORD] (every swing and what it was worth) and [TEETER] (how much
+// of the sole still has ground under it). They are how the numbers below were
+// measured rather than guessed, and they are off in released builds - each
+// writes a line to log.txt on the SD card mid-frame, which is the very cost
+// the asset warm-up exists to avoid. Define this to bring them back:
+//
+//   #define CLAW_COMBAT_DIAGNOSTICS
+
 const int TAKE_DAMAGE_INVULNERABILITY_MS = 1000;
 
 // The reach of a sword swing, as a box centred SWORD_AREA_OFFSET_X ahead of
