@@ -1,4 +1,5 @@
 #include "../Actor/ActorFactory.h"
+#include "PvP.h"
 #include "../UserInterface/HumanView.h"
 #include "../Events/Events.h"
 #include "../Resource/Loaders/XmlLoader.h"
@@ -551,7 +552,23 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     // Load game save data
     const CheckpointSave* pCheckpointSave = m_pGameSaveMgr->GetCheckpointSave(
         m_pCurrentLevel->m_LeveNumber, m_pCurrentLevel->m_LoadedCheckpoint);
-    assert(pCheckpointSave != NULL);
+
+    // A level started directly (SkipMenu, --pvp) may never have been reached
+    // in SAVES.XML, and the assert that used to stand here compiles out of
+    // Release - the stats below then read through a null pointer. Start such
+    // a level the way a new game starts.
+    CheckpointSave freshStartSave;
+    if (pCheckpointSave == NULL)
+    {
+        LOG_WARNING("No save for level " + ToStr(m_pCurrentLevel->m_LeveNumber) +
+            ", checkpoint " + ToStr(m_pCurrentLevel->m_LoadedCheckpoint) + " - starting with new-game stats");
+        freshStartSave.health = 100;
+        freshStartSave.lives = 6;
+        freshStartSave.bulletCount = 10;
+        freshStartSave.magicCount = 5;
+        freshStartSave.dynamiteCount = 3;
+        pCheckpointSave = &freshStartSave;
+    }
 
     loadingProgress = 95.0f;
     RenderLoadingScreen(pBackgroundImage, backgroundRect, scale, loadingProgress);
@@ -567,6 +584,22 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
 
     // Set claw to spawn location
     m_CurrentSpawnPosition = GetSpawnPosition(m_pCurrentLevel->m_LeveNumber, m_pCurrentLevel->m_LoadedCheckpoint);
+
+    // PvP: Claw starts in the arena, facing player two, and respawns there
+    // after every round he loses. Only the sword: the guns are emptied.
+    if (IsPvP() && GetPvPState().bHasArena)
+    {
+        m_CurrentSpawnPosition = GetPvPState().clawSpawn;
+        pEventMgr->VQueueEvent(IEventDataPtr(new EventData_Modify_Player_Stat(clawId, PlayerStat_Bullets, 0, false)));
+        pEventMgr->VQueueEvent(IEventDataPtr(new EventData_Modify_Player_Stat(clawId, PlayerStat_Magic, 0, false)));
+        pEventMgr->VQueueEvent(IEventDataPtr(new EventData_Modify_Player_Stat(clawId, PlayerStat_Dynamite, 0, false)));
+        pEventMgr->VQueueEvent(IEventDataPtr(new EventData_Modify_Player_Stat(clawId, PlayerStat_Health, 100, false)));
+
+        // Lives are never taken in PvP (see ClawDiedDelegate), but a death on
+        // zero lives would still read as game over.
+        pEventMgr->VQueueEvent(IEventDataPtr(new EventData_Modify_Player_Stat(clawId, PlayerStat_Lives, 9, false)));
+    }
+
     pEventMgr->VTriggerEvent(IEventDataPtr(new EventData_Teleport_Actor(clawId, m_CurrentSpawnPosition)));
 
     // Save possible pickup items

@@ -564,7 +564,10 @@ void ClawPhysics::VAddDynamicActor(WeakActorPtr pActor)
         return;
     }
     
-    assert(pStrongActor->GetName() == "Claw");
+    // Player bodies: Claw, and in PvP the second player, who is built the same
+    // way so that he runs and jumps the same way.
+    assert(pStrongActor->GetName() == "Claw" || pStrongActor->GetName() == "PlayerRaux");
+    const bool bIsSecondPlayer = pStrongActor->GetName() != "Claw";
 
     shared_ptr<PositionComponent> pPositionComponent = pStrongActor->GetPositionComponent();
     if (!pPositionComponent)
@@ -602,6 +605,12 @@ void ClawPhysics::VAddDynamicActor(WeakActorPtr pActor)
     fixtureDef.density = pPhysicsComponent->GetDensity();
     fixtureDef.friction = pPhysicsComponent->GetFriction();
     fixtureDef.filter.categoryBits = CollisionFlag_Controller;
+    // The two players pass through each other, as Claw does through enemies:
+    // two solid bodies would shove, and one could stand on the other's head.
+    if (bIsSecondPlayer)
+    {
+        fixtureDef.filter.maskBits = ~(uint32)CollisionFlag_Controller;
+    }
     pBody->CreateFixture(&fixtureDef);
 
     b2PolygonShape polygonShape;

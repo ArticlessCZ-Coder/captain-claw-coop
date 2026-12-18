@@ -61,6 +61,7 @@ int main(int argc, char* argv[])
 #ifdef _WIN32
     g_pLogFile = fopen("log.txt", "w");
     SDL_LogSetOutputFunction(WindowsLogOutput, NULL);
+    CrashHandler_Install();
 #endif
 #ifdef MIYOO_MINI
     // stdout is fully buffered when redirected to a file (log.txt via

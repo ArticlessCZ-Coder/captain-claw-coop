@@ -1,4 +1,5 @@
 #include "../Resource/ResourceCache.h"
+#include "PvP.h"
 #include "../Audio/Audio.h"
 #include "../Events/EventMgr.h"
 #include "../Events/EventMgrImpl.h"
@@ -120,6 +121,21 @@ bool BaseGameApp::Initialize(int argc, char** argv)
 {
     RegisterEngineEvents();
     VRegisterGameEvents();
+
+    // --pvp: straight into the level 2 boss arena, Claw against a Le Rauxe on
+    // the gamepad. Config options are already loaded at this point, so this
+    // overrides whatever the menu settings in config.xml say.
+    for (int argIdx = 1; argIdx < argc; argIdx++)
+    {
+        if (std::string(argv[argIdx]) == "--pvp")
+        {
+            PvPState& pvp = GetPvPState();
+            pvp.bEnabled = true;
+            m_DebugOptions.bSkipMenu = true;
+            m_DebugOptions.skipMenuToLevel = pvp.arenaLevel;
+            LOG("[PVP] PvP arena mode");
+        }
+    }
 
     // Initialization sequence
     if (!InitializeEventMgr()) return false;

@@ -14,6 +14,7 @@
 #include "Components/CollisionComponent.h"
 #include "Components/PhysicsComponent.h"
 #include "Components/ControllableComponent.h"
+#include "Components/RauxControllableComponent.h"
 #include "Components/AnimationComponent.h"
 #include "Components/SoundComponent.h"
 #include "Components/RenderComponent.h"
@@ -73,6 +74,7 @@ ActorFactory::ActorFactory()
     _componentFactory.Register<TilePlaneRenderComponent>(TilePlaneRenderComponent::GetIdFromName(TilePlaneRenderComponent::g_Name));
     _componentFactory.Register<HUDRenderComponent>(HUDRenderComponent::GetIdFromName(HUDRenderComponent::g_Name));
     _componentFactory.Register<ClawControllableComponent>(ClawControllableComponent::GetIdFromName(ClawControllableComponent::g_Name));
+    _componentFactory.Register<RauxControllableComponent>(RauxControllableComponent::GetIdFromName(RauxControllableComponent::g_Name));
     _componentFactory.Register<KinematicComponent>(KinematicComponent::GetIdFromName(KinematicComponent::g_Name));
     _componentFactory.Register<TogglePegAIComponent>(TogglePegAIComponent::GetIdFromName(TogglePegAIComponent::g_Name));
     _componentFactory.Register<CrumblingPegAIComponent>(CrumblingPegAIComponent::GetIdFromName(CrumblingPegAIComponent::g_Name));

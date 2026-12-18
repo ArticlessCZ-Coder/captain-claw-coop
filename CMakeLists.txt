@@ -17,6 +17,14 @@ set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O2 -g")
 
+# Windows Release builds keep a PDB, so the crash handler can name functions
+# and lines (see CrashHandler.cpp). /OPT:REF,ICF keep the exe as small as
+# without debug info.
+if(MSVC)
+    set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} /Zi")
+    set(CMAKE_EXE_LINKER_FLAGS_RELEASE "${CMAKE_EXE_LINKER_FLAGS_RELEASE} /DEBUG /OPT:REF /OPT:ICF")
+endif()
+
 # Identifies the build in logs and crash reports (set by build_miyoo.sh from
 # git describe). Crash report addresses only resolve against the binary they
 # came from, so reports have to name it.

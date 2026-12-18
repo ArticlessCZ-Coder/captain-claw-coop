@@ -8,6 +8,8 @@ target_sources(openclaw
     ${CMAKE_CURRENT_SOURCE_DIR}/CheckpointComponent.h
     ${CMAKE_CURRENT_SOURCE_DIR}/CollisionComponent.h
     ${CMAKE_CURRENT_SOURCE_DIR}/ControllableComponent.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/RauxControllableComponent.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/RauxControllableComponent.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/DestroyableComponent.h
     ${CMAKE_CURRENT_SOURCE_DIR}/ExplodeableComponent.h
     ${CMAKE_CURRENT_SOURCE_DIR}/GlitterComponent.h

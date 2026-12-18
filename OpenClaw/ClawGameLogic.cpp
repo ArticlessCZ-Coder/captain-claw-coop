@@ -15,6 +15,7 @@
 #include "Engine/Actor/Components/PositionComponent.h"
 #include "Engine/Physics/ClawPhysics.h"
 #include "Engine/GameApp/GameSaves.h"
+#include "Engine/GameApp/PvP.h"
 
 ClawGameLogic::ClawGameLogic()
 {
@@ -143,6 +144,12 @@ void ClawGameLogic::ControlledActorStartClimbDelegate(IEventDataPtr pEventData)
 
 void ClawGameLogic::ActorFireDelegate(IEventDataPtr pEventData)
 {
+    // PvP is swords only. Le Rauxe blocks every bullet anyway in the original.
+    if (IsPvP())
+    {
+        return;
+    }
+
     shared_ptr<EventData_Actor_Fire> pCastEventData = static_pointer_cast<EventData_Actor_Fire>(pEventData);
 
     StrongActorPtr pActor = MakeStrongPtr(VGetActor(pCastEventData->GetActorId()));
@@ -449,7 +456,12 @@ void ClawGameLogic::ClawDiedDelegate(IEventDataPtr pEventData)
     }
 
     IEventMgr* pEventMgr = IEventMgr::Get();
-    pEventMgr->VTriggerEvent(IEventDataPtr(new EventData_Modify_Player_Stat(pCastEventData->GetActorId(), PlayerStat_Lives, -1, true)));
+
+    // PvP rounds are endless; losing one costs nothing but the point.
+    if (!IsPvP())
+    {
+        pEventMgr->VTriggerEvent(IEventDataPtr(new EventData_Modify_Player_Stat(pCastEventData->GetActorId(), PlayerStat_Lives, -1, true)));
+    }
 
 #ifdef MIYOO_MINI
     LOG("[DEATH] Claw died, lives remaining: " + ToStr(pCastEventData->GetRemainingLives()));

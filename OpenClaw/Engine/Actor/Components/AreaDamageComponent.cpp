@@ -64,6 +64,15 @@ void AreaDamageComponent::VCreateInheritedXmlElements(TiXmlElement* pBaseElement
 
 bool AreaDamageComponent::VOnApply(Actor* pActorWhoPickedThis)
 {
+    // A blow never lands on whoever swung it. This never came up while only
+    // enemies hit the player and the player hit enemies, because the two sit
+    // in different collision layers; a second player (PvP) shares Claw's layer
+    // and stands inside his own enemy-attack area.
+    if (pActorWhoPickedThis->GetGUID() == (uint32)m_SourceActorId)
+    {
+        return false;
+    }
+
     shared_ptr<HealthComponent> pHealthComponent =
         MakeStrongPtr(pActorWhoPickedThis->GetComponent<HealthComponent>(HealthComponent::g_Name));
     if (pHealthComponent)

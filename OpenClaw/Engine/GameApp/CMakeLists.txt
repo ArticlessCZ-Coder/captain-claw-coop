@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.2)
 target_sources(openclaw
     PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/BaseGameApp.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/PvP.h
     ${CMAKE_CURRENT_SOURCE_DIR}/BaseGameLogic.h
     ${CMAKE_CURRENT_SOURCE_DIR}/CommandHandler.h
     ${CMAKE_CURRENT_SOURCE_DIR}/CrashHandler.h

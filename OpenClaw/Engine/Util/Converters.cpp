@@ -1,5 +1,6 @@
 #include "Converters.h"
 #include "../Events/Events.h"
+#include "../GameApp/PvP.h"
 
 void FixupWwdObject(WwdObject* pObj, int levelNumber);
 
@@ -247,6 +248,27 @@ TiXmlElement* WwdToXml(WapWwd* wapWwd, int levelNumber)
             continue;
         }
 
+        // PvP: the boss is played by a person, so the computer one is left
+        // out, and so is the stager that would start his scripted fight.
+        // Where he stood is where player two starts.
+        if (IsPvP() && levelNumber == GetPvPState().arenaLevel)
+        {
+            if (logic == GetPvPState().replacedBossLogic)
+            {
+                PvPState& pvp = GetPvPState();
+                pvp.bHasArena = true;
+                pvp.rauxSpawn = Point(wwdObject->x, wwdObject->y - 20);
+                pvp.clawSpawn = Point(wwdObject->x - pvp.clawDistanceFromBoss, wwdObject->y - 20);
+                LOG("[PVP] Arena found: Le Rauxe at " + pvp.rauxSpawn.ToString() +
+                    ", Claw at " + pvp.clawSpawn.ToString());
+                continue;
+            }
+            if (logic == "BossStager")
+            {
+                continue;
+            }
+        }
+
         // Here should be any objects that cant for some reason by created in that function
         if (logic.find("StackedCrates") != std::string::npos)
         {
@@ -357,6 +379,19 @@ TiXmlElement* WwdToXml(WapWwd* wapWwd, int levelNumber)
     }
 
     root->LinkEndChild(CreateClawActor(wapWwd));
+
+    if (IsPvP() && levelNumber == GetPvPState().arenaLevel)
+    {
+        if (GetPvPState().bHasArena)
+        {
+            root->LinkEndChild(CreatePlayerRauxActor(GetPvPState().rauxSpawn));
+        }
+        else
+        {
+            LOG_ERROR("[PVP] No \"" + GetPvPState().replacedBossLogic + "\" in level " +
+                ToStr(levelNumber) + " - nowhere to put player two");
+        }
+    }
 
     // Create HUD
     root->LinkEndChild(CreateHUDElement("/GAME/IMAGES/INTERFACE/TREASURECHEST/*", 150, "/GAME/ANIS/INTERFACE/CHEST.ANI", Point(20, 20), false, false, "score"));

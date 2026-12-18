@@ -1303,6 +1303,37 @@ inline TiXmlElement* CreateClawActor(WapWwd* pWapWwd)
 }
 
 //=====================================================================================================================
+// PvP: Le Rauxe as player two
+//=====================================================================================================================
+
+// Built like Claw above - same physics body, same jump - but with the boss's
+// sprites and RauxControllableComponent in place of Claw's. IsActive stays
+// false: "active" means "the keyboard drives this", and that is still Claw.
+inline TiXmlElement* CreatePlayerRauxActor(const Point& position)
+{
+    TiXmlElement* pRauxActor = new TiXmlElement("Actor");
+    pRauxActor->SetAttribute("Type", "PlayerRaux");
+    pRauxActor->SetAttribute("resource", "created");
+
+    pRauxActor->LinkEndChild(CreatePositionComponent(position.x, position.y));
+    pRauxActor->LinkEndChild(CreatePhysicsComponent(false, false, true, g_pApp->GetGlobalOptions()->maxJumpHeight, 40, 90, 4.0, 0.0, 0.5));
+
+    TiXmlElement* pControllable = new TiXmlElement("RauxControllableComponent");
+    XML_ADD_TEXT_ELEMENT("IsActive", "false", pControllable);
+    pRauxActor->LinkEndChild(pControllable);
+
+    pRauxActor->LinkEndChild(CreateAnimationComponent("/LEVEL2/ANIS/RAUX/*.ANI"));
+    pRauxActor->LinkEndChild(CreateActorRenderComponent("/LEVEL2/IMAGES/RAUX/*", (int32) zIndexes::ClawActor));
+
+    TiXmlElement* pHealthComponent = new TiXmlElement("HealthComponent");
+    XML_ADD_TEXT_ELEMENT("Health", "100", pHealthComponent);
+    XML_ADD_TEXT_ELEMENT("MaxHealth", "100", pHealthComponent);
+    pRauxActor->LinkEndChild(pHealthComponent);
+
+    return pRauxActor;
+}
+
+//=====================================================================================================================
 // HUD to Xml
 //=====================================================================================================================
 

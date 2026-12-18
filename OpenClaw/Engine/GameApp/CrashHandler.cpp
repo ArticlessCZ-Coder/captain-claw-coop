@@ -271,7 +271,119 @@ void CrashHandler_SetContext(const char* context)
     g_CrashContext = context;
 }
 
-#else // not Linux
+#elif defined(_WIN32)
+
+// Windows: an unhandled exception filter that walks the stack and names every
+// frame with dbghelp, which ships with Windows. Function names and line
+// numbers need openclaw.pdb next to the exe (build_win.sh copies it); without
+// it the report still has the raw addresses.
+
+#include <windows.h>
+#include <dbghelp.h>
+#include <stdio.h>
+
+#pragma comment(lib, "dbghelp.lib")
+
+static const char* volatile g_CrashContext = "startup";
+
+static void WriteCrashLine(FILE* pLog, const char* line)
+{
+    fputs(line, stderr);
+    if (pLog)
+    {
+        fputs(line, pLog);
+    }
+}
+
+static LONG WINAPI WindowsCrashFilter(EXCEPTION_POINTERS* pInfo)
+{
+    FILE* pLog = fopen("log.txt", "a");
+    char line[1024];
+
+    snprintf(line, sizeof(line), "\n=== CRASH: exception 0x%08lX at %p, context: %s ===\n",
+        pInfo->ExceptionRecord->ExceptionCode, pInfo->ExceptionRecord->ExceptionAddress,
+        (const char*)g_CrashContext);
+    WriteCrashLine(pLog, line);
+
+    HANDLE process = GetCurrentProcess();
+    HANDLE thread = GetCurrentThread();
+    SymSetOptions(SYMOPT_LOAD_LINES | SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
+    SymInitialize(process, NULL, TRUE);
+
+    CONTEXT context = *pInfo->ContextRecord;
+    STACKFRAME64 frame;
+    memset(&frame, 0, sizeof(frame));
+#ifdef _M_IX86
+    DWORD machine = IMAGE_FILE_MACHINE_I386;
+    frame.AddrPC.Offset = context.Eip;
+    frame.AddrFrame.Offset = context.Ebp;
+    frame.AddrStack.Offset = context.Esp;
+#else
+    DWORD machine = IMAGE_FILE_MACHINE_AMD64;
+    frame.AddrPC.Offset = context.Rip;
+    frame.AddrFrame.Offset = context.Rbp;
+    frame.AddrStack.Offset = context.Rsp;
+#endif
+    frame.AddrPC.Mode = AddrModeFlat;
+    frame.AddrFrame.Mode = AddrModeFlat;
+    frame.AddrStack.Mode = AddrModeFlat;
+
+    char symbolBuffer[sizeof(SYMBOL_INFO) + 256];
+    for (int depth = 0; depth < 40; depth++)
+    {
+        if (!StackWalk64(machine, process, thread, &frame, &context, NULL,
+            SymFunctionTableAccess64, SymGetModuleBase64, NULL) || frame.AddrPC.Offset == 0)
+        {
+            break;
+        }
+
+        SYMBOL_INFO* pSymbol = (SYMBOL_INFO*)symbolBuffer;
+        memset(pSymbol, 0, sizeof(SYMBOL_INFO));
+        pSymbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+        pSymbol->MaxNameLen = 255;
+
+        DWORD64 symDisplacement = 0;
+        const char* name = "?";
+        if (SymFromAddr(process, frame.AddrPC.Offset, &symDisplacement, pSymbol))
+        {
+            name = pSymbol->Name;
+        }
+
+        IMAGEHLP_LINE64 lineInfo;
+        memset(&lineInfo, 0, sizeof(lineInfo));
+        lineInfo.SizeOfStruct = sizeof(lineInfo);
+        DWORD lineDisplacement = 0;
+        if (SymGetLineFromAddr64(process, frame.AddrPC.Offset, &lineDisplacement, &lineInfo))
+        {
+            snprintf(line, sizeof(line), "  #%02d %s  (%s:%lu)\n", depth, name, lineInfo.FileName, lineInfo.LineNumber);
+        }
+        else
+        {
+            snprintf(line, sizeof(line), "  #%02d %s  [0x%llx]\n", depth, name, (unsigned long long)frame.AddrPC.Offset);
+        }
+        WriteCrashLine(pLog, line);
+    }
+
+    WriteCrashLine(pLog, "=== end of crash report ===\n");
+    if (pLog)
+    {
+        fclose(pLog);
+    }
+
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+void CrashHandler_Install()
+{
+    SetUnhandledExceptionFilter(WindowsCrashFilter);
+}
+
+void CrashHandler_SetContext(const char* context)
+{
+    g_CrashContext = context;
+}
+
+#else // neither Linux nor Windows
 
 void CrashHandler_Install() {}
 void CrashHandler_SetContext(const char*) {}
