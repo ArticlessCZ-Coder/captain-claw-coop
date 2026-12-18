@@ -37,8 +37,31 @@ extern "C" void Java_org_libsdl_app_SDLActivity_nativeInit( \
 }
 #endif //ANDROID
 
+#ifdef _WIN32
+// SDL on Windows sends SDL_Log only to OutputDebugString, so without a debugger
+// attached nothing is visible. Mirror every line into log.txt next to the exe.
+static FILE* g_pLogFile = NULL;
+
+static void WindowsLogOutput(void*, int, SDL_LogPriority priority, const char* message)
+{
+    static const char* s_Prefix[SDL_NUM_LOG_PRIORITIES] =
+        { "", "VERBOSE", "DEBUG", "INFO", "WARN", "ERROR", "CRITICAL" };
+    const char* prefix = (priority >= 0 && priority < SDL_NUM_LOG_PRIORITIES) ? s_Prefix[priority] : "";
+    fprintf(stderr, "%s: %s\n", prefix, message);
+    if (g_pLogFile)
+    {
+        fprintf(g_pLogFile, "%s: %s\n", prefix, message);
+        fflush(g_pLogFile);
+    }
+}
+#endif
+
 int main(int argc, char* argv[])
 {
+#ifdef _WIN32
+    g_pLogFile = fopen("log.txt", "w");
+    SDL_LogSetOutputFunction(WindowsLogOutput, NULL);
+#endif
 #ifdef MIYOO_MINI
     // stdout is fully buffered when redirected to a file (log.txt via
     // launch_claw.sh), so a hard crash (SIGSEGV etc) loses every buffered
