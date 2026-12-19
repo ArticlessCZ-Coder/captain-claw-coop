@@ -9,10 +9,9 @@ konci). Zdrojové MP3 jsou v `assets-src/scarlet-voice/`, herní WAV
 v `Build_Release/scarlet-voice/`.
 
 **Původ hlasu:** nahrávky vytvořil majitel projektu syntézou řeči
-v ElevenLabs (2026-12-19), texty jsou z tohoto dokumentu. Podmínky použití
-se řídí tarifem účtu ElevenLabs. Bezplatný tarif vyžaduje uvedení
-ElevenLabs a nedovoluje komerční použití. Před případným zveřejněním nebo
-prodejem je potřeba ověřit tarif, pod kterým byly hlášky vytvořené.
+v ElevenLabs (2026-12-19) na placeném tarifu Creator. Placené tarify
+ElevenLabs zahrnují komerční licenci k vygenerovanému zvuku, takže hlášky
+jde zveřejnit i použít komerčně. Texty jsou z tohoto dokumentu.
 
 ## Odkud to vychází
 

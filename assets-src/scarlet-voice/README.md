@@ -13,5 +13,5 @@ Výsledek jde do `Build_Release/scarlet-voice/` jako WAV 8 bit, mono,
 Názvy souborů jsou v [SCARLET_HLASKY.md](../../SCARLET_HLASKY.md), oddíl
 „Soubory“. Na velikosti písmen nezáleží. Podsložky jsou povolené.
 
-Původ: hlas vytvořený v ElevenLabs (2026-12-19). Podmínky viz
-SCARLET_HLASKY.md.
+Původ: hlas vytvořený v ElevenLabs na tarifu Creator (2026-12-19),
+komerční licence. Viz SCARLET_HLASKY.md.

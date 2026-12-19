@@ -35,7 +35,7 @@ Postavu Scarlet (kresby v `Build_Release/scarlet-frames/`, 102 snímků
 je zatím prozatímní: ověřená smoke testem, ne dlouhým hraním.
 
 Hlas Scarlet (`assets-src/scarlet-voice/`, `Build_Release/scarlet-voice/`)
-vznikl syntézou v ElevenLabs. Podmínky jsou v
+vznikl syntézou v ElevenLabs (tarif Creator, komerční licence). Viz
 [SCARLET_HLASKY.md](SCARLET_HLASKY.md).
 
 ## Ovládání
