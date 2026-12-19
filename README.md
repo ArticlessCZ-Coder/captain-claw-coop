@@ -1,3 +1,13 @@
+# Captain Claw Coop
+
+Tento repozitář rozšiřuje OpenClaw o hru pro dva hráče: [PvP aréna](PVP.md),
+[lokální co-op Claw + Scarlet](COOP.md), později online co-op přes P2P.
+Pravidla pro přispěvatele (dokumentace, testy, commity) jsou v [CLAUDE.md](CLAUDE.md).
+
+Níže je původní README forku pro Miyoo Mini, ze kterého projekt vychází.
+
+---
+
 # OpenClaw — Miyoo Mini fork
 
 This is a fork of [OpenClaw](https://github.com/pjasicek/OpenClaw), the
