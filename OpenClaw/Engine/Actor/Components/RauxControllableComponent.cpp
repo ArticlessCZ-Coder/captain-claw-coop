@@ -81,6 +81,35 @@ namespace
     const char* RAUX_DEATH_SOUND = "/LEVEL2/SOUNDS/RAUX/00840005.WAV";
     const char* RAUX_BLOCK_SOUND = "/LEVEL2/SOUNDS/RAUX/BLOCK1.WAV";
 
+    // Scarlet's attack effects. Claw gets his from the sound events in his
+    // animation frames (CLAW/ANIS/*.ANI, played by Animation::PlayFrameSound),
+    // but Scarlet draws her own frames and runs the "idle" animation while
+    // attacking, so nothing would play them. These are the same files his
+    // SWIPE, PUNCH, KICK, PISTOL, MAGIC, POSTDYNAMITE, EMPTYPISTOL and
+    // EMPTYMAGIC animations use. Lower case, the way Animation.cpp builds
+    // frame sound paths: ScarletVoice::IsClawLine matches only upper-case
+    // /CLAW/SOUNDS/ paths, so 1002.wav (the magic claw) counts as an effect
+    // here too and is never held back as one of Claw's lines.
+    const char* SFX_SWORD = "/claw/sounds/swordswish.wav";
+    const char* SFX_PUNCH = "/claw/sounds/leftswing1.wav";
+    const char* SFX_KICK = "/claw/sounds/uppercut1.wav";
+    const char* SFX_PISTOL = "/claw/sounds/gunshot.wav";
+    const char* SFX_MAGIC = "/claw/sounds/1002.wav";
+    const char* SFX_DYNAMITE = "/claw/sounds/dynathrw.wav";
+    const char* SFX_EMPTY_PISTOL = "/claw/sounds/drygunshot1.wav";
+    const char* SFX_EMPTY_MAGIC = "/claw/sounds/emptymagic.wav";
+
+    // Plays an effect from Scarlet's position, with the same distance
+    // falloff as animation frame sounds.
+    void PlayEffect(const char* sound, const Point& at)
+    {
+        SoundInfo soundInfo(sound);
+        soundInfo.setDistanceEffect = true;
+        soundInfo.soundSourcePosition = at;
+        IEventMgr::Get()->VTriggerEvent(IEventDataPtr(
+            new EventData_Request_Play_Sound(soundInfo)));
+    }
+
     //-----------------------------------------------------------------------------------------------------------------
     // Co-op camera and bubble (COOP.md, "Kamera" and "Bublina"). The rules
     // follow the co-op cameras of modern 2D Mario games: one shared view,
@@ -734,6 +763,8 @@ void RauxControllableComponent::UpdateRanged(uint32 msDiff, bool pressed, bool h
             const Point offset(m_Direction == Direction_Left ? -50 : 50, m_ShotLow ? 20 : -20);
             ActorTemplates::CreateClawProjectile(type, m_Direction,
                 m_pPositionComponent->GetPosition() + offset, m_pOwner->GetGUID(), impulse);
+            PlayEffect(type == AmmoType_Pistol ? SFX_PISTOL : type == AmmoType_Magic ? SFX_MAGIC : SFX_DYNAMITE,
+                m_pPositionComponent->GetPosition());
             if (!g_pApp->GetGameCheats()->clawInfiniteAmmo)
                 ammo->AddAmmo(type, -1);
             team.ammo = ammo->GetRemainingAmmo(type);
@@ -750,6 +781,10 @@ void RauxControllableComponent::UpdateRanged(uint32 msDiff, bool pressed, bool h
         else
         {
             m_ShotFrame = m_ShotLow ? 74 : m_ShotAir ? 78 : 70;
+            // Claw's EMPTYDYNAMITE animation has no sound either.
+            if (type != AmmoType_Dynamite)
+                PlayEffect(type == AmmoType_Pistol ? SFX_EMPTY_PISTOL : SFX_EMPTY_MAGIC,
+                    m_pPositionComponent->GetPosition());
             ScarletVoice::Say(ScarletVoice::Line_Refuse, 50);
             ReturnToPhysicsState();
             return;
@@ -1056,6 +1091,22 @@ void RauxControllableComponent::StartAttack(const std::string& animName)
     m_bAttackHitDone = false;
     m_State = RauxState_Attacking;
     m_pAnimationComponent->SetAnimation(GetMove(m_AttackAnim) ? "idle" : m_AttackAnim);
+
+    // Le Rauxe's own animations (PvP) carry their sounds; Scarlet's moves
+    // do not. Blades swish as the swing starts, like Claw's SWIPE frame 0;
+    // punch and kick sound on contact (SpawnAttackDamage).
+    if (GetMove(m_AttackAnim) && m_AttackAnim != "punch" && m_AttackAnim != "kick")
+        PlayEffect(SFX_SWORD, m_pPositionComponent->GetPosition());
+    // A magic sword also plays its element on every swing, as for Claw
+    // (ClawControllableComponent::OnAttack).
+    if (Coop().enabled && GetMove(m_AttackAnim))
+    {
+        const auto power = Coop().powerup;
+        const char* element = power == PowerupType_FireSword ? SOUND_CLAW_FIRE_SWORD :
+            power == PowerupType_FrostSword ? SOUND_CLAW_FROST_SWORD :
+            power == PowerupType_LightningSword ? SOUND_CLAW_LIGHTNING_SWORD : nullptr;
+        if (element) Util::PlaySimpleSound(element);
+    }
 }
 
 void RauxControllableComponent::SpawnAttackDamage()
@@ -1066,6 +1117,8 @@ void RauxControllableComponent::SpawnAttackDamage()
     Point areaPosition = m_pPositionComponent->GetPosition();
     const ScarletMove* move = GetMove(m_AttackAnim);
     const int offset = move ? move->offsetX : ATTACK_AREA_OFFSET_X;
+    if (m_AttackAnim == "punch") PlayEffect(SFX_PUNCH, m_pPositionComponent->GetPosition());
+    else if (m_AttackAnim == "kick") PlayEffect(SFX_KICK, m_pPositionComponent->GetPosition());
     areaPosition.x += (m_Direction == Direction_Left) ? -offset : offset;
     if (move) areaPosition.y += move->offsetY;
 
