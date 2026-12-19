@@ -34,6 +34,10 @@ Postavu Scarlet (kresby v `Build_Release/scarlet-frames/`, 102 snímků
 (OpenAI) na zadání majitele projektu. Nejsou to data z původní hry. Logika
 je zatím prozatímní: ověřená smoke testem, ne dlouhým hraním.
 
+Hlas Scarlet (`assets-src/scarlet-voice/`, `Build_Release/scarlet-voice/`)
+vznikl syntézou v ElevenLabs. Podmínky jsou v
+[SCARLET_HLASKY.md](SCARLET_HLASKY.md).
+
 ## Ovládání
 
 **Claw (klávesnice):** šipky, mezerník skok, levý Ctrl útok, levý Alt
@@ -203,6 +207,8 @@ zapisují do logu.
 | `SoundTriggerComponent.cpp`, `LocalAmbientSoundComponent.cpp`, `BossStagerTriggerComponent.cpp` | Zvukové triggery a spouštěč bosse reagují jen na Clawa, aby se hlášky a intro nespouštěly dvakrát. |
 | `PhysicsContactListener.cpp` | Rozpadající se kolíky (crumbling pegs) berou Scarlet jako Clawa. |
 | `ClawPhysics.cpp` | Druhý hráč nekoliduje s neviditelnými kontrolery (`InvisibleController`), ani po změně velikosti. |
+| `Engine/GameApp/ScarletVoice.*` | Hlášky Scarlet: hledání souborů, výběr, přehrávání. Napojení je popsané v SCARLET_HLASKY.md. |
+| `Resource/Loaders/WavLoader.cpp` | Cesta bez úvodního `/` se načte jako WAV z disku (hlášky Scarlet). |
 | `Util/Gamepad.*` | Tlačítka LB (`bNextWeapon`) a Back (`bRegroup`, spouští bublinu). |
 
 Příznaky v `CoopSession`:
@@ -258,6 +264,8 @@ přiletí v bublině. V logu se objeví `bubble (off-screen)` a `bubble popped`.
 
 ## Historie změn
 
+- **2026-12-19:** Scarlet mluví, pokud jsou nahrávky v
+  `Build_Release/scarlet-voice/`. Viz SCARLET_HLASKY.md.
 
 - **2026-12-19:** Co-op kamera podle nových 2D her Mario: vedoucí Claw
   nevypadne z obrazu, výška se drží podlahy, pohyb je vyhlazený. Scarlet

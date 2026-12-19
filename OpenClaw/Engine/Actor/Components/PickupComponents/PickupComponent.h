@@ -28,6 +28,8 @@ public:
 
 protected:
     virtual bool VDelegateInit(TiXmlElement* data) { return true; }
+    // Co-op: Scarlet's comment on what was just picked up.
+    void SayPickupLine(bool bByPartner);
     virtual void VCreateInheritedXmlElements(TiXmlElement* pBaseElement) = 0;
 
     PickupType m_PickupType;

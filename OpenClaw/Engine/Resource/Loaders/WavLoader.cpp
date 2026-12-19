@@ -1,6 +1,7 @@
 #include "WavLoader.h"
 
 #include "../../GameApp/BaseGameApp.h"
+#include <map>
 
 //=================================================================================================
 // class WavResourceExtraData
@@ -68,6 +69,26 @@ uint32 WavResourceLoader::VGetLoadedResourceSize(char* rawBuffer, uint32 rawSize
 
 shared_ptr<Mix_Chunk> WavResourceLoader::LoadAndReturnSound(const char* resourceString)
 {
+    // Paths inside the game archives start with a slash (/CLAW/SOUNDS/...).
+    // Anything else is a file on disk relative to the game, such as
+    // Scarlet's voice lines in scarlet-voice/ (see ScarletVoice.h). They are
+    // loaded once and kept: there are a few dozen short clips.
+    if (resourceString && resourceString[0] != '/')
+    {
+        static std::map<std::string, shared_ptr<Mix_Chunk>> s_DiskSounds;
+        auto found = s_DiskSounds.find(resourceString);
+        if (found != s_DiskSounds.end()) return found->second;
+
+        shared_ptr<Mix_Chunk> pSound(Mix_LoadWAV(resourceString), DeleteMixChunk);
+        if (!pSound || !pSound.get())
+        {
+            LOG_ERROR(std::string("Could not load sound from disk: ") + resourceString + ": " + Mix_GetError());
+            return nullptr;
+        }
+        s_DiskSounds[resourceString] = pSound;
+        return pSound;
+    }
+
     Resource resource(resourceString);
 
     shared_ptr<ResourceHandle> handle = g_pApp->GetResourceCache()->GetHandle(&resource);

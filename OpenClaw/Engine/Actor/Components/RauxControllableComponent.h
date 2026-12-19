@@ -132,6 +132,8 @@ private:
     void EndBubble(const Point& spot);
     bool m_Bubble = false;
     uint32 m_BubbleMs = 0;
+    // How long the pad has been left alone, for Scarlet's idle line.
+    uint32 m_IdleMs = 0;
 
     // Mario-style vertical lock: the height each player last stood at. The
     // camera follows that, not every jump, and only moves up when a player

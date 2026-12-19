@@ -4,6 +4,8 @@ target_sources(openclaw
     PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/BaseGameApp.h
     ${CMAKE_CURRENT_SOURCE_DIR}/PvP.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Coop.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/ScarletVoice.h
     ${CMAKE_CURRENT_SOURCE_DIR}/BaseGameLogic.h
     ${CMAKE_CURRENT_SOURCE_DIR}/CommandHandler.h
     ${CMAKE_CURRENT_SOURCE_DIR}/CrashHandler.h
@@ -15,4 +17,5 @@ target_sources(openclaw
     ${CMAKE_CURRENT_SOURCE_DIR}/CrashHandler.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/GameSaves.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/MainLoop.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ScarletVoice.cpp
 )

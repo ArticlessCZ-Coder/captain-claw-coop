@@ -17,6 +17,7 @@
 #include "Engine/GameApp/GameSaves.h"
 #include "Engine/GameApp/PvP.h"
 #include "Engine/GameApp/Coop.h"
+#include "Engine/GameApp/ScarletVoice.h"
 
 ClawGameLogic::ClawGameLogic()
 {
@@ -440,7 +441,11 @@ void ClawGameLogic::CheckpointReachedDelegate(IEventDataPtr pEventData)
         checkpointSave.magicCount = pAmmoComponent->GetRemainingAmmo(AmmoType_Magic);
         checkpointSave.dynamiteCount = pAmmoComponent->GetRemainingAmmo(AmmoType_Dynamite);
 
-        if (Coop().enabled) checkpointSave.SetPartner(Coop().health, Coop().weapon);
+        if (Coop().enabled)
+        {
+            checkpointSave.SetPartner(Coop().health, Coop().weapon);
+            ScarletVoice::Say(ScarletVoice::Line_CoopCheckpoint, 50, 700);
+        }
         m_pGameSaveMgr->AddCheckpointSave(m_pCurrentLevel->GetLevelNumber(), checkpointSave);
 
         // If not in testing mode
@@ -523,6 +528,15 @@ void ClawGameLogic::UpdatedPowerupStatusDelegate(IEventDataPtr pEventData)
         Coop().powerup = pCastEventData->IsPowerupFinished() ? PowerupType_None : pCastEventData->GetPowerupType();
         UpdatedPowerupStatusDelegate(IEventDataPtr(new EventData_Updated_Powerup_Status(
             Coop().scarlet, pCastEventData->GetPowerupType(), pCastEventData->IsPowerupFinished())));
+
+        // Her answer to a new sword comes after Claw's "Fire Sword!".
+        if (!pCastEventData->IsPowerupFinished())
+        {
+            const PowerupType type = pCastEventData->GetPowerupType();
+            if (type == PowerupType_FireSword) ScarletVoice::Say(ScarletVoice::Line_SwordFire, 100, 1300);
+            else if (type == PowerupType_FrostSword) ScarletVoice::Say(ScarletVoice::Line_SwordFrost, 100, 1300);
+            else if (type == PowerupType_LightningSword) ScarletVoice::Say(ScarletVoice::Line_SwordLightning, 100, 1300);
+        }
     }
 
     // Clear all existing effects

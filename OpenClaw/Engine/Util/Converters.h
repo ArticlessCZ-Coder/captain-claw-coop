@@ -1330,6 +1330,11 @@ inline TiXmlElement* CreatePlayerRauxActor(const Point& position)
     XML_ADD_TEXT_ELEMENT("MaxHealth", "100", pHealthComponent);
     pRauxActor->LinkEndChild(pHealthComponent);
 
+    // The exclamation mark Claw shows over his head while he talks, here for
+    // Scarlet's voice lines (ScarletVoice). Same image, same height above the
+    // body: both use Claw's physics box.
+    pRauxActor->LinkEndChild(ActorTemplates::CreateFollowableComponent(Point(0, -80), "/GAME/IMAGES/EXCLAMATION/*", ""));
+
     return pRauxActor;
 }
 

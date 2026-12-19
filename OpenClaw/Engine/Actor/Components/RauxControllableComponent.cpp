@@ -13,6 +13,7 @@
 #include "../../GameApp/PvP.h"
 #include "../../GameApp/Coop.h"
 #include "../../Util/Gamepad.h"
+#include "../../GameApp/ScarletVoice.h"
 #include "../../UserInterface/HumanView.h"
 #include "../../Scene/SceneNodes.h"
 
@@ -190,6 +191,7 @@ void RauxControllableComponent::VPostInit()
             m_ScarletFrames.push_back(pose);
         }
         UpdateScarlet(0);
+        if (!m_ScarletFrames.empty()) ScarletVoice::SetSpeaker(m_pOwner->GetGUID());
     }
 
     // He starts on the right of the arena, so facing Claw means facing left.
@@ -380,6 +382,9 @@ void RauxControllableComponent::StartBubble(const char* reason, bool revive)
     m_Bubble = team.bubble = true;
     m_BubbleMs = 0;
     SendHealthToHud();
+    const std::string why(reason);
+    ScarletVoice::Say(why == "button" ? ScarletVoice::Line_CoopTaxi :
+        why == "revive" ? ScarletVoice::Line_CoopRevive : ScarletVoice::Line_CoopBubble);
     LOG(std::string("[COOP] Scarlet bubble (") + reason + ") at " + start.ToString());
 }
 
@@ -418,6 +423,7 @@ void RauxControllableComponent::EndBubble(const Point& spot)
     Rejoin(spot, false);
     m_pHealthComponent->SetInvulnerable(true);
     m_InvulnerableMs = BUBBLE_POP_INVULNERABILITY_MS;
+    ScarletVoice::Say(ScarletVoice::Line_CoopPop, 50);
     Point at = spot; // Point::ToString is not const
     LOG("[COOP] Scarlet bubble popped at " + at.ToString());
 }
@@ -452,6 +458,7 @@ void RauxControllableComponent::UpdateCoop(uint32 msDiff)
     {
         team.initialSpawn = false;
         team.regroup = true;
+        ScarletVoice::Say(ScarletVoice::Line_CoopLevelStart, 100, 800);
     }
 
     const bool dead = m_State == RauxState_Dying;
@@ -498,6 +505,8 @@ void RauxControllableComponent::UpdateCoop(uint32 msDiff)
 
 void RauxControllableComponent::VUpdate(uint32 msDiff)
 {
+    // Only Scarlet talks; Le Rauxe in the PvP arena stays as he was.
+    if (!m_ScarletFrames.empty()) ScarletVoice::Update();
     if (m_State == RauxState_TakingDamage && !m_ScarletFrames.empty() &&
         m_LastPoseState == RauxState_TakingDamage && m_PoseMs >= 350)
         ReturnToPhysicsState();
@@ -729,10 +738,19 @@ void RauxControllableComponent::UpdateRanged(uint32 msDiff, bool pressed, bool h
                 ammo->AddAmmo(type, -1);
             team.ammo = ammo->GetRemainingAmmo(type);
             LOG("[COOP] Scarlet fired " + ToStr(team.weapon) + ", remaining " + ToStr(team.ammo));
+            // The chances Claw has (ControllableComponent::OnFire): a third
+            // of the standing shots, dynamite a third of that.
+            if (!m_ShotLow && !m_ShotAir)
+            {
+                if (type == AmmoType_Pistol) ScarletVoice::Say(ScarletVoice::Line_Pistol, 33);
+                else if (type == AmmoType_Magic) ScarletVoice::Say(ScarletVoice::Line_Magic, 33);
+                else ScarletVoice::Say(ScarletVoice::Line_Dynamite, 11);
+            }
         }
         else
         {
             m_ShotFrame = m_ShotLow ? 74 : m_ShotAir ? 78 : 70;
+            ScarletVoice::Say(ScarletVoice::Line_Refuse, 50);
             ReturnToPhysicsState();
             return;
         }
@@ -765,6 +783,20 @@ void RauxControllableComponent::ReadInput(uint32 msDiff)
         {
             m_pPhysicsComponent->SetCurrentSpeed(Point(0, 0));
             return;
+        }
+
+        // Idle line: the pad is plugged in but left alone while she stands,
+        // as long as Claw waits for his (idleSoundQuoteIntervalMs, 15 s).
+        const bool bAnyInput = pad.moveX || pad.moveY || pad.bJump || pad.bAttack ||
+            pad.bStab || pad.bBlock || pad.bNextWeapon || pad.bRegroup;
+        if (!pad.bConnected || bAnyInput || m_State != RauxState_Standing || m_ScarletFrames.empty())
+        {
+            m_IdleMs = 0;
+        }
+        else if ((m_IdleMs += msDiff) > g_pApp->GetGlobalOptions()->idleSoundQuoteIntervalMs)
+        {
+            m_IdleMs = 0;
+            ScarletVoice::Say(ScarletVoice::Line_Idle);
         }
     }
 
@@ -1177,6 +1209,7 @@ void RauxControllableComponent::VOnHealthChanged(int32 oldHealth, int32 newHealt
 
     ActorTemplates::CreateSingleAnimation(impactPoint, AnimationType_RedHitPoint);
     Util::PlayRandomHitSound();
+    if (!m_ScarletFrames.empty()) ScarletVoice::Say(ScarletVoice::Line_Hurt, 60);
 }
 
 void RauxControllableComponent::VOnHealthBelowZero(DamageType damageType, int sourceActorId)
@@ -1232,6 +1265,8 @@ void RauxControllableComponent::ClawDiedDelegate(IEventDataPtr pEvent)
         // ClawGameLogic queues the actual checkpoint teleport after this event.
         Coop().regroup = true;
         Coop().bossIntro = false;
+        // After Claw's own death cry.
+        ScarletVoice::Say(ScarletVoice::Line_CoopClawDown, 100, 900);
         return;
     }
     // The game puts Claw back at his spawn point with full health on its own;

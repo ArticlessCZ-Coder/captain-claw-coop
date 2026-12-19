@@ -5,6 +5,7 @@
 
 #include "../../../GameApp/BaseGameApp.h"
 #include "../../../GameApp/Coop.h"
+#include "../../../GameApp/ScarletVoice.h"
 #include "../../../GameApp/BaseGameLogic.h"
 #include "../../../UserInterface/HumanView.h"
 #include "../../../Audio/Audio.h"
@@ -244,6 +245,8 @@ void BossStagerTriggerComponent::VOnActorEnteredTrigger(Actor* pActorWhoPickedTh
     {
         Coop().bossIntro = true;
         Coop().regroup = true;
+        // Once the camera has reached the boss.
+        ScarletVoice::Say(ScarletVoice::Line_CoopBoss, 100, 1500);
     }
     g_pApp->GetAudio()->StopAllSounds();
 

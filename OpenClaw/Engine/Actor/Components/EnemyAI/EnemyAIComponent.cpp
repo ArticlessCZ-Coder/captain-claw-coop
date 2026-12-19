@@ -11,6 +11,8 @@
 
 #include "../../../GameApp/BaseGameApp.h"
 #include "../../../GameApp/BaseGameLogic.h"
+#include "../../../GameApp/Coop.h"
+#include "../../../GameApp/ScarletVoice.h"
 #include "../../../UserInterface/HumanView.h"
 #include "../../../Scene/SceneNodes.h"
 
@@ -226,6 +228,11 @@ void EnemyAIComponent::VOnHealthBelowZero(DamageType damageType, int sourceActor
         if (pClaw)
         {
             pClaw->OnClawKilledEnemy(damageType, m_pOwner.get());
+        }
+        // Scarlet's sword: the same 36 % chance as Claw's kill lines.
+        else if (Coop().IsPartner(pKiller->GetGUID()) && damageType == DamageType_MeleeAttack)
+        {
+            ScarletVoice::Say(ScarletVoice::Line_Kill, 36);
         }
     }
 }

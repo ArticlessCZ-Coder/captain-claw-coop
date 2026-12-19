@@ -2,6 +2,7 @@
 #include "../Events/Events.h"
 #include "../GameApp/PvP.h"
 #include "../GameApp/Coop.h"
+#include "../GameApp/ScarletVoice.h"
 
 void FixupWwdObject(WwdObject* pObj, int levelNumber);
 
@@ -383,6 +384,7 @@ TiXmlElement* WwdToXml(WapWwd* wapWwd, int levelNumber)
     if (Coop().enabled)
     {
         Coop().ResetLevel();
+        ScarletVoice::Reset(); // no line carried over from the last level
         root->LinkEndChild(CreatePlayerRauxActor(Point(wapWwd->properties.startX, wapWwd->properties.startY)));
     }
 

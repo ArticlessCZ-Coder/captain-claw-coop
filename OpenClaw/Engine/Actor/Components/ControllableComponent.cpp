@@ -1,4 +1,5 @@
 #include "ControllableComponent.h"
+#include "../../GameApp/ScarletVoice.h"
 #include "../../Events/Events.h"
 #include "../../Events/EventMgr.h"
 #include "AnimationComponent.h"
@@ -343,7 +344,8 @@ void ClawControllableComponent::VUpdate(uint32 msDiff)
         else
         {
         m_IdleTime += msDiff;
-        if (m_IdleTime > g_pApp->GetGlobalOptions()->idleSoundQuoteIntervalMs)
+        // Co-op: while Scarlet talks he waits, and speaks once she is done.
+        if (m_IdleTime > g_pApp->GetGlobalOptions()->idleSoundQuoteIntervalMs && !ScarletVoice::IsSpeaking())
         {
             // This is to prevent the same sound to play multiple times in a row
             int idleQuoteSoundIdx = m_pIdleQuotesSequence->GetNext();
@@ -1137,7 +1139,7 @@ void ClawControllableComponent::VOnAnimationFrameChanged(Animation* pAnimation, 
                 initialImpulse);
 
             int soundPlayChance = 33;
-            if (!m_pExclamationMark->IsActive() && 
+            if (!m_pExclamationMark->IsActive() && !ScarletVoice::IsSpeaking() &&
                 Util::RollDice(soundPlayChance) &&
                 animName.find("duck") == std::string::npos &&
                 animName.find("jump") == std::string::npos)
@@ -1623,7 +1625,7 @@ void ClawControllableComponent::OnClawKilledEnemy(DamageType killDamageType, Act
 
     int soundPlayChance = 36;
     if ((killDamageType == DamageType_MeleeAttack) && 
-        !m_pExclamationMark->IsActive() &&
+        !m_pExclamationMark->IsActive() && !ScarletVoice::IsSpeaking() &&
         Util::RollDice(soundPlayChance))
     {
         std::string snd = Util::PlayRandomSoundFromList(s_OnEnemyKillSoundList, 260);

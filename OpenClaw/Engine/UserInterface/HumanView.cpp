@@ -2,6 +2,7 @@
 #include <SDL2/SDL2_gfxPrimitives.h>
 #include "../GameApp/BaseGameApp.h"
 #include "../GameApp/Coop.h"
+#include "../GameApp/ScarletVoice.h"
 #include "../GameApp/BaseGameLogic.h"
 #include "../Events/EventMgr.h"
 #include "../Events/Events.h"
@@ -697,7 +698,12 @@ void HumanView::RequestPlaySoundDelegate(IEventDataPtr pEventData)
             {
                 shared_ptr<Mix_Chunk> pSound = WavResourceLoader::LoadAndReturnSound(pSoundInfo->soundToPlay.c_str());
                 assert(pSound != nullptr);
-                g_pApp->GetAudio()->PlaySound(pSound.get(), soundProperties);
+                // A sound file on disk can be missing or broken (release
+                // builds drop the assert); skip it instead of crashing.
+                // ScarletVoice keeps Claw and Scarlet from talking over
+                // each other (see ScarletVoice.h).
+                if (pSound && ScarletVoice::NoteSoundPlayed(pSoundInfo->soundToPlay, pSound.get()))
+                    g_pApp->GetAudio()->PlaySound(pSound.get(), soundProperties);
             }
         }
     }

@@ -13,6 +13,7 @@
 
 #include "../../../GameApp/BaseGameApp.h"
 #include "../../../GameApp/Coop.h"
+#include "../../../GameApp/ScarletVoice.h"
 #include "../../../UserInterface/HumanView.h"
 #include "../../../Scene/SceneNodes.h"
 
@@ -84,7 +85,8 @@ void PickupComponent::VOnActorEnteredTrigger(Actor* pActorWhoEntered, FixtureTyp
     // Check if pickup was really "picked up"
     // Note: Actor is not destroyed here. subclasses need to handle it.
     if (m_CollectedByTeam) return;
-    if (Coop().IsPartner(pActorWhoEntered->GetGUID()))
+    const bool bByPartner = Coop().IsPartner(pActorWhoEntered->GetGUID());
+    if (bByPartner)
     {
         if (Coop().health <= 0) return;
         // Health belongs to the collector. Save data, ammo, points, warps
@@ -99,6 +101,7 @@ void PickupComponent::VOnActorEnteredTrigger(Actor* pActorWhoEntered, FixtureTyp
     if (VOnApply(pActorWhoEntered))
     {
         m_CollectedByTeam = Coop().enabled;
+        if (Coop().ready) SayPickupLine(bByPartner);
         if (m_PickupType != PickupType_None)
         {
             IEventMgr::Get()->VTriggerEvent(IEventDataPtr(new EventData_Item_Picked_Up(m_PickupType)));
@@ -167,6 +170,25 @@ void TreasurePickupComponent::VPostInit()
 void TreasurePickupComponent::VCreateInheritedXmlElements(TiXmlElement* pBaseElement)
 {
 
+}
+
+// Scarlet's comment on a pickup (SCARLET_HLASKY.md). Her own find, other
+// than health, now and then; Claw's treasure rarely, more often when he
+// takes it from under her nose.
+void PickupComponent::SayPickupLine(bool bByPartner)
+{
+    const bool bTreasure = dynamic_cast<TreasurePickupComponent*>(this) != nullptr;
+    if (bByPartner)
+    {
+        if (!ApplyToCollector()) ScarletVoice::Say(ScarletVoice::Line_Joy, bTreasure ? 25 : 15);
+        return;
+    }
+    if (!bTreasure || Coop().health <= 0 || Coop().bubble) return;
+
+    const Point d = Coop().position - m_pOwner->GetPositionComponent()->GetPosition();
+    const bool bRightByHer = d.x * d.x + d.y * d.y < 160.0 * 160.0;
+    if (bRightByHer) ScarletVoice::Say(ScarletVoice::Line_CoopSnatched, 30, 400);
+    else ScarletVoice::Say(ScarletVoice::Line_CoopTreasure, 5, 400);
 }
 
 bool TreasurePickupComponent::VOnApply(Actor* pActorWhoPickedThis)
@@ -562,6 +584,7 @@ bool EndLevelPickupComponent::VOnApply(Actor* pActorWhoPickedThis)
 
     shared_ptr<EventData_Finished_Level> pEvent(new EventData_Finished_Level());
     IEventMgr::Get()->VQueueEvent(pEvent);
+    if (Coop().enabled) ScarletVoice::Say(ScarletVoice::Line_CoopLevelEnd, 100, 500);
 
     // Play sound here
     assert(!m_PickupSound.empty());
