@@ -1,0 +1,69 @@
+# Captain Claw Coop: pravidla pro každého, kdo do repa přispívá
+
+Platí pro lidi i pro AI agenty. Codex čte tento soubor (`AGENTS.md`) přímo,
+Claude Code přes `CLAUDE.md`, který ho jen importuje. Pravidla se mění jen
+tady. Majitel projektu
+vyžaduje **pečlivou dokumentaci každé změny**. Práce, která ji nemá, není
+hotová.
+
+Cíl projektu: OpenClaw (C++ port Captain Claw) → PvP aréna → lokální co-op →
+online co-op přes P2P (host-authoritative, ENet). Majitel komunikuje česky,
+dokumentace pro hráče a majitele je česky. Komentáře v kódu a commit
+zprávy jsou anglicky, jako ve zbytku repa.
+
+## Kde je co popsané
+
+| Soubor | Obsah |
+|---|---|
+| [COOP.md](COOP.md) | Lokální co-op Claw + Scarlet: spuštění, ovládání, pravidla, architektura, testy |
+| [PVP.md](PVP.md) | PvP aréna (Le Rauxe / Scarlet), sestavení na Windows |
+| [SCARLET_ANIMACE.md](SCARLET_ANIMACE.md) | Časování Clawových animací a jak na ně Scarlet navazuje |
+| [MIYOO_PORT.md](MIYOO_PORT.md) | Změny zděděné z forku pro Miyoo Mini |
+| `build_win.sh` | Sestavení na Windows (VS Build Tools 2026, 32 bit) |
+| `test-coop.ps1` | Smoke test co-opu přes levely 1–11 |
+
+## Povinné u každé změny
+
+1. **Dokumentace pro lidi.** Každá změna chování, ovládání, spouštěcích
+   parametrů nebo formátu uložených her se zapíše do příslušného `.md`
+   (česky). Nová funkce bez vlastního dokumentu dostane nový `.md` a odkaz
+   v tabulce výše. Popisuj, *co* to dělá a *proč*, včetně čísel (poškození,
+   časy, vzdálenosti) a toho, kde v kódu žijí.
+2. **Historie změn.** Na konec dotčeného dokumentu (sekce „Historie změn“)
+   přidej datum a jednu až dvě věty o změně.
+3. **Komentáře v kódu.** Každá nová třída, struktura, pole a netriviální
+   funkce má komentář, který vysvětlí účel a důvod, ne jen přepis kódu.
+   Magická čísla dostanou pojmenovanou konstantu nebo komentář s původem
+   (např. „z CLAW/ANIS“, „změřeno ve hře“). Když měníš kód, oprav
+   i komentář, který přestal platit.
+4. **Logování.** Důležité herní události loguj s prefixem (`[COOP]`,
+   `[PVP]`, …), aby šly ověřit z `Build_Release/log.txt` i testem.
+5. **Ověření před commitem.**
+   - `sh build_win.sh` projde bez chyb.
+   - Co-op: `& .\test-coop.ps1` projde všemi levely (spouštět přes `&`,
+     ne `powershell -File`, jinak se `-Levels 1,2` načte jako 12).
+   - Co se nedá ověřit skriptem (ovládání gamepadem, pocit ze souboje),
+     napiš v předávací zprávě jako **neověřeno**. Netvrď, že to funguje.
+6. **Commity.** Malé a tematické, anglická zpráva ve stylu repa: první
+   řádek říká, co se změnilo pro hráče nebo vývojáře, tělo vysvětluje proč.
+   Necommituj rozdělanou práci jako jeden obří commit. Nic nepushuj
+   a nezakládej vzdálený repozitář bez souhlasu majitele.
+7. **Předání.** Na konci práce shrň majiteli (česky): co se změnilo, kde je
+   to zdokumentované, co bylo otestováno a jak, co zůstává otevřené.
+
+## Technické zásady
+
+- Stav co-opu patří do `CoopSession` (`Engine/GameApp/Coop.h`). Jen ID
+  a hodnoty, žádné ukazatele na actory. Je to budoucí síťový stav, takže
+  se v něm nesmí nic schovávat jinde.
+- Odbočky pro co-op a PvP drž za `Coop().enabled` / `IsPvP()`, aby sólo hra
+  zůstala beze změny.
+- Některé soubory mají konce řádků CRLF (např. `ActorFactory.cpp`,
+  `AreaDamageComponent.cpp`). `sed -i` v Git Bash je převede na LF a celý
+  diff pak změní každý řádek. Uprav je editorem nebo Pythonem a zkontroluj
+  `git diff --stat`.
+- Při testech hra spouští `MidiProc.exe`, který po zabití hry zůstává
+  běžet. Ukončuj jen procesy, které jsi sám spustil (podle PID nebo cesty).
+- `CLAW.REZ` (114 MB, autorská data původní hry) se do gitu nikdy nedává.
+- U nových grafických a zvukových podkladů zapiš do dokumentace jejich
+  původ a licenci.
