@@ -1,5 +1,7 @@
 # Captain Claw Coop
 
+![Captain Claw Coop](artwork/captain-claw-coop-github.jpg)
+
 Tento repozitář rozšiřuje OpenClaw o hru pro dva hráče: [PvP aréna](PVP.md),
 [lokální co-op Claw + Scarlet](COOP.md), později online co-op přes P2P.
 Pravidla pro přispěvatele (dokumentace, testy, commity) jsou v [AGENTS.md](AGENTS.md).

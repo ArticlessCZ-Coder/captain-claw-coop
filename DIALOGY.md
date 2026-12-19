@@ -78,12 +78,14 @@ odpovídá svou původní hláškou ze hry a nic se nenahrává.
 ## Původ nahrávek
 
 Scarlet: ElevenLabs, tarif Creator (viz SCARLET_HLASKY.md).
-Claw: **doplnit při nahrání** (nástroj, tarif, klon nebo Voice Design).
-Majitel rozhodl (2026-12-19), že jde o nekomerční fanouškovský projekt
+Claw: ElevenLabs, tarif Creator, klon hlasu (Voice Cloning) z původních
+Clawových hlášek. Majitel rozhodl (2026-12-19), že jde o nekomerční fanouškovský projekt
 a soubory stáhne, pokud by s nimi měl problém držitel práv ke hře nebo
 původní dabér.
 
 ## Historie změn
+
+- **2026-12-19:** Doplněn původ Clawova hlasu (ElevenLabs Creator, klon).
 
 - **2026-12-19:** Všech 53 replik nahráno (`assets-src/duo-voice/`)
   a převedeno pro hru.
