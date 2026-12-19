@@ -86,6 +86,26 @@ BaseGameLogic::~BaseGameLogic()
 bool BaseGameLogic::Initialize()
 {
     m_pActorFactory = VCreateActorFactory();
+    m_SoloSaveFile = g_pApp->GetGameConfig()->savesFile;
+    return LoadCampaignSaves();
+}
+
+void BaseGameLogic::SelectCampaign(bool local)
+{
+    if (Coop().enabled == local) return;
+    Coop().ResetLevel();
+    Coop().enabled = local;
+    Coop().resume = false;
+    // Never merge levels from the previous campaign into the new save.
+    m_pGameSaveMgr.reset(new GameSaveMgr());
+    LoadCampaignSaves();
+}
+
+bool BaseGameLogic::LoadCampaignSaves()
+{
+    auto config = g_pApp->GetGameConfig();
+    config->savesFile = Coop().enabled ? "COOP-SAVES.XML" : m_SoloSaveFile;
+    LOG("[MENU] Campaign file " + config->savesFile);
 
     // TODO: Add saves to Emscripten indexed DB
     if (!m_pGameSaveMgr->IsSaveSupported()) {

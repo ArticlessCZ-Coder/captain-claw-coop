@@ -49,6 +49,8 @@ public:
     double GetBodyWidth() const { return m_ActorBodyDef.size.x; }
     double GetBodyHeight() const { return m_ActorBodyDef.size.y; }
 
+    // Takeoff direction before physics consumes the movement request.
+    double RequestedHorizontalSpeed() const { return m_CurrentSpeed.x; }
     void SetCurrentSpeed(Point speed) { m_CurrentSpeed = speed; }
     void SetConstantSpeed(Point speed) { m_ConstantSpeed = speed; }
     bool HasConstantSpeed() { return m_HasConstantSpeed; }

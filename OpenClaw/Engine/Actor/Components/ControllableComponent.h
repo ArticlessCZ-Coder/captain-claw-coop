@@ -237,6 +237,8 @@ private:
 
     int m_ThrowingTime;
 
+    // Optional presentation for the solo player, owned only for this level.
+    shared_ptr<struct SoloScarlet> m_SoloScarlet;
     ClawState m_State;
     ClawState m_LastState;
 

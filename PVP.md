@@ -53,6 +53,10 @@ Scarlet útočí tlačítkem **X**. Na zemi hra při každém novém útoku náh
 
 ↓ drží podřep, ↓ + X provede nízký sek za 5 HP. X ve vzduchu vždy provede sek za 20 HP. Podržení ↑ v klidu spustí pohled nahoru. Na žebříku ↑ a ↓ určují směr. A slouží ke skoku a puštění lana. B nebo RB blokuje, v kombinaci s ↓ nízko. Y je v PvP u Scarlet neaktivní. V co-opu má mít Scarlet stejné speciální útoky jako Claw.
 
-Každý čtvrtý skok má animaci salta vzad (8 kreslených póz, 24 fází po 15 ms). Dráha skoku se nemění. Útok nebo zásah salto přeruší.
+Každý čtvrtý skok Scarlet má salto dopředu (8 kreslených póz, 24 fází po 15 ms). Při skoku opačným směrem do 150 ms od běhu má přednost salto vzad, a to i mimo pořadí. Dráha skoku se nemění. Útok nebo zásah salto přeruší.
 
 [Přehled časování](SCARLET_ANIMACE.md) · [Přehrávač animací](Build_Release/scarlet-animations.html)
+
+## Historie změn
+
+- **2026-12-19:** Scarlet v PvP používá stejná směrová salta jako v co-opu.

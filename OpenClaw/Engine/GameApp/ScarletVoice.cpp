@@ -1,4 +1,6 @@
 #include "ScarletVoice.h"
+#include "Solo.h"
+#include "../SoundStrings.h"
 #include "../Events/EventMgr.h"
 #include "../Events/Events.h"
 #include "../Util/Util.h"
@@ -188,6 +190,28 @@ namespace ScarletVoice
     {
         if (!IsClawLine(sound)) return true;
         const bool bGrunt = IsClawGrunt(sound);
+        // Keep environmental sounds and weapon effects. Substitute only
+        // spoken lines, without letting Claw speak through the solo fox.
+        if (SelectedHero() == SoloHero::Scarlet)
+        {
+            if (bGrunt) Say(Line_Hurt);
+            else if (sound == SOUND_CLAW_KILL_PISTOL1) Say(Line_Pistol);
+            else if (sound == SOUND_CLAW_MAGIC_CLAW) Say(Line_Magic);
+            else if (sound == SOUND_CLAW_SCREW_ALL_THIS) Say(Line_Dynamite);
+            else if (sound == SOUND_CLAW_PICKUP_FIRE_SWORD) Say(Line_SwordFire);
+            else if (sound == SOUND_CLAW_PICKUP_FROST_SWORD) Say(Line_SwordFrost);
+            else if (sound == SOUND_CLAW_PICKUP_LIGHTNING_SWORD) Say(Line_SwordLightning);
+            else if (sound == SOUND_CLAW_KILL_MELEE1 || sound == SOUND_CLAW_KILL_MELEE2 ||
+                     sound == SOUND_CLAW_KILL_MELEE3 || sound == SOUND_CLAW_KILL_MELEE4 ||
+                     sound == SOUND_CLAW_KILL_MELEE5 || sound == SOUND_CLAW_KILL_MELEE6 ||
+                     sound == SOUND_CLAW_LAND_LOVER1_SHORT || sound == SOUND_CLAW_LAND_LOVER2_LONG)
+                Say(Line_Kill);
+            else if (sound == SOUND_CLAW_WOOHOO || sound == SOUND_CLAW_YES_LONG ||
+                     sound == SOUND_CLAW_YES_SHORT || sound == SOUND_CLAW_HAHA) Say(Line_Joy);
+            else if (sound == SOUND_CLAW_NOT_THIS_CAT_JACK) Say(Line_Refuse);
+            else Say(Line_Idle);
+            return false;
+        }
         if (!bGrunt && IsSpeaking())
         {
             LOG("[VOICE] Claw held back while Scarlet speaks: " + sound);

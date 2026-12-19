@@ -34,7 +34,11 @@ public:
 
     virtual bool VOnEvent(SDL_Event& evt) override;
 
-    void AddHUDElement(const std::string& key, const shared_ptr<SDL2HUDSceneNode>& pHUDSceneNode) { m_HUDElementsMap[key] = pHUDSceneNode; }
+    void AddHUDElement(const std::string& key, const shared_ptr<SDL2HUDSceneNode>& pHUDSceneNode) {
+        if (key == "score" || key == "stopwatch") pHUDSceneNode->SetSharedCounter();
+        if (key == "lives") pHUDSceneNode->SetLivesIcon();
+        m_HUDElementsMap[key] = pHUDSceneNode;
+    }
 
     bool SetElementVisible(const std::string& element, bool visible);
     bool IsElementVisible(const std::string& element);
@@ -53,6 +57,13 @@ private:
     void BossFightEndedDelegate(IEventDataPtr pEvent);
 
     void UpdateCameraPosition();
+
+    // Reuse the game's PID digits and refresh them only when values change.
+    void DrawPartner();
+    int m_LastHealth = -1, m_LastAmmo = -1;
+    shared_ptr<Image> m_PartnerHealth[HEALTH_NUMBERS_COUNT];
+    shared_ptr<Image> m_PartnerAmmo[AMMO_NUMBERS_COUNT];
+    SDL_Texture* m_Portrait = nullptr; // Idle frame cropped to Scarlet's face.
 
     bool m_IsVisible;
     shared_ptr<Image> m_ScoreNumbers[SCORE_NUMBERS_COUNT];

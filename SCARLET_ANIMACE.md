@@ -71,6 +71,38 @@
 | punch | Bez samostatné vazby | Varianta z archivu | 3 | 135 | 22.22 | 35 50 50 |
 | duckattack | Bez samostatné vazby | Varianta z archivu | 4 | 340 | 11.76 | 40 225 50 25 |
 
+## Scarlet v Single Player
+
+`SoloScarlet` v `ControllableComponent.cpp` mapuje 58 klipů podle
+`scarlet-animations.html` na existující kresby Scarlet. Snímek určuje
+index v běžící animaci hráče 1. Délku útoků, okamžik zásahu, munici i kolize
+nadále řídí původní sólo ovladač. `RenderComponent.h` odděluje zobrazenou
+kresbu od obrázku používaného herní logikou. Obrácená orientace kreseb
+Scarlet tak nemění směr odhození po zásahu. `ScarletFlip.h` sdílí fáze otočky
+mezi sólo hráčem a druhým hráčem v co-opu a PvP.
+
+## Směr salta Scarlet
+
+V sólu, co-opu i PvP spouští každý čtvrtý skok salto dopředu. Pokud Scarlet
+běžela po zemi a do 150 ms se odrazí opačným směrem, provede salto vzad
+bez ohledu na pořadí skoku. Takový skok se také započítá do čtveřice.
+Při svislém odrazu se použije směr, kterým se Scarlet dívá.
+
+V `RauxControllableComponent.cpp` sleduje `ReadInput` poslední pohyb po
+zemi v obou směrech. `VOnStartJumping` zvolí směr otočky a uloží natočení
+spritu při odrazu. `UpdateScarlet` používá kresby 30–37 a 24 fází po 15 ms
+(celkem 360 ms). Pro salto dopředu prochází úhly od 360° k 0°, pro salto
+vzad od 0° k 360°. Řízení ve vzduchu mění dráhu bez přetočení kresby během
+salta. Útok nebo zásah animaci přeruší. V logu se objeví `[SCARLET]`
+s druhem salta a směrem.
+
 ## Rozdíly u Scarlet
 
 X na zemi vybírá sek (40 %), bodnutí (25 %), úder (15 %) nebo kop (20 %). Bodnutí Scarlet trvá 375 ms (50, 50, 175, 50, 50 ms). Výpad zasáhne ve 100 ms. Úder pěstí má časování Clawova zvedáku. ↓ + X vynutí nízký sek, X ve vzduchu sek ve skoku. Vlastními pohyby Scarlet zůstávají bloky a salto. Kameru řídí první hráč. Sekvence smrti v PvP končí resetem kola po třech sekundách. Přehrávač ukazuje mapování podle délky klipů Clawa, takže načasování přechodů daných fyzikou a resetem kola se může lišit.
+
+## Historie změn
+
+- **2026-12-19:** Sólo Scarlet má mapování kreseb na 58 klipů hráče 1
+  a stejné směrové salto jako druhý hráč.
+
+- **2026-12-19:** Přidáno salto dopředu ve směru skoku a salto vzad po rychlé změně směru.

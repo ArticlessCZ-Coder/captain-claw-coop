@@ -27,7 +27,7 @@ void SDL2ActorSceneNode::VRender(Scene* pScene)
     // in case of engine transition to another project.
     ActorRenderComponent* arc = static_cast<ActorRenderComponent*>(m_pRenderComponent);
     
-    shared_ptr<Image> actorImage = MakeStrongPtr(arc->GetCurrentImage());
+    shared_ptr<Image> actorImage = MakeStrongPtr(arc->DrawImage());
     if (!actorImage)
     {
         LOG_WARNING("Trying to render actor without active image. ActorId: " + ToStr(m_Properties.GetActorId()));
@@ -54,7 +54,7 @@ void SDL2ActorSceneNode::VRender(Scene* pScene)
     // For more info go to VGetPositionRect()'s definition.
     // const SDL_Rect actorWorldRect = arc->VGetPositionRect();
     const SDL_Rect cameraRect = pCamera->GetCameraRect();
-    int32 offsetX = arc->IsMirrored() ? -actorImage->GetOffsetX() : actorImage->GetOffsetX();
+    int32 offsetX = arc->DrawMirrored() ? -actorImage->GetOffsetX() : actorImage->GetOffsetX();
     int32 offsetY = arc->IsInverted() ? -actorImage->GetOffsetY() : actorImage->GetOffsetY();
     SDL_Rect renderRect =
     {
@@ -79,7 +79,7 @@ void SDL2ActorSceneNode::VRender(Scene* pScene)
 
     SDL_Renderer* renderer = pScene->GetRenderer();
     SDL_RenderCopyEx(renderer, actorImage->GetTexture(), NULL, &renderRect, arc->GetPoseAngle(), NULL,
-        arc->IsMirrored() ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+        arc->DrawMirrored() ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
 
     // Co-op: Scarlet floating back to Claw is drawn inside a bubble
     // (COOP.md, "Bublina"). Drawn here, in the same view coordinates as her

@@ -81,7 +81,17 @@ public:
         m_PoseOverride = pose;
         m_PoseAngle = angle;
     }
-    int GetPoseAngle() const { return m_IsMirrored ? -m_PoseAngle : m_PoseAngle; }
+    // Solo Scarlet faces left in the art. Keep logical facing and the normal
+    // actor image untouched for gameplay (knockback, collision and attacks).
+    void SetSoloPose(shared_ptr<Image> pose, bool mirror, int angle)
+    {
+        m_SoloPose = pose;
+        m_SoloMirror = mirror;
+        m_PoseAngle = angle;
+    }
+    weak_ptr<Image> DrawImage() { return m_SoloPose ? weak_ptr<Image>(m_SoloPose) : GetCurrentImage(); }
+    bool DrawMirrored() const { return m_SoloPose ? m_SoloMirror : m_IsMirrored; }
+    int GetPoseAngle() const { return DrawMirrored() ? -m_PoseAngle : m_PoseAngle; }
 
     void SetImage(std::string imageName);
 
@@ -104,6 +114,8 @@ protected:
 
     void UpdateCurrentImage();
 
+    shared_ptr<Image> m_SoloPose; // Visual frame, independent of the physics image.
+    bool m_SoloMirror = false; // Can stay fixed during a flip.
     shared_ptr<Image> m_PoseOverride;
     int m_PoseAngle = 0;
     shared_ptr<Image> m_CachedImage;

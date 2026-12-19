@@ -1,4 +1,8 @@
 #include "UserInterface.h"
+#include "../GameApp/Coop.h"
+#include "../GameApp/Solo.h"
+#include <SDL2/SDL_image.h>
+#include "../Resource/ResourceCache.h"
 
 #include "../Graphics2D/Image.h"
 #include "../GameApp/BaseGameApp.h"
@@ -17,6 +21,11 @@ std::map<std::string, MenuPage> g_StringToMenuPageEnumMap =
     { "MenuPage_Main",                          MenuPage_Main },
     { "MenuPage_SinglePlayer",                  MenuPage_SinglePlayer },
     { "MenuPage_Multiplayer",                   MenuPage_Multiplayer },
+    { "MenuPage_LocalCoop",                     MenuPage_LocalCoop },
+    { "MenuPage_OnlineCoop",                    MenuPage_OnlineCoop },
+    { "MenuPage_ChooseHero",                    MenuPage_ChooseHero },
+    { "MenuPage_PlayClaw",                      MenuPage_PlayClaw },
+    { "MenuPage_PlayScarlet",                   MenuPage_PlayScarlet },
     { "MenuPage_ReplayMovies",                  MenuPage_ReplayMovies },
     { "MenuPage_Options",                       MenuPage_Options },
     { "MenuPage_Credits",                       MenuPage_Credits },
@@ -131,6 +140,141 @@ static shared_ptr<Image> TryLoadPcxImageFromXmlElement(TiXmlElement* pElem)
     return PcxResourceLoader::LoadAndReturnImage(imagePath.c_str(), true, { 0, 0, 0, 0 });
 }
 
+// The menu uses indexed PCX artwork, not a TTF. Compose new words from the
+// installed archive at menu creation, without exporting any game resources.
+static shared_ptr<Image> MenuLabel(const std::string& text, const std::string& state, bool title)
+{
+    if (text == "SINGLE PLAYER")
+        return PcxResourceLoader::LoadAndReturnImage("/states/menu/images/main/singleplayer/014_title.pcx", true, {0,0,0,0});
+    if (text == "MULTIPLAYER")
+        return PcxResourceLoader::LoadAndReturnImage("/states/menu/images/main/multiplayer/010_title.pcx", true, {0,0,0,0});
+
+    // Half-open horizontal spans in the 640x480 menu artwork. The heading
+    // and button alphabets have different proportions and baselines.
+    struct Glyph { const char* source; int left, right, top; };
+    static const std::map<char, Glyph> headings = {
+        {'L', {"singleplayer/014_title",111,136,0}}, {'I', {"singleplayer/014_title",30,43,0}},
+        {'E', {"singleplayer/014_title",137,166,0}}, {'N', {"singleplayer/014_title",47,74,0}},
+        {'O', {"options/014_title",3,34,0}}, {'P', {"options/014_title",38,63,0}},
+        {'C', {"singleplayer/load/checkpoints/011_title",183,212,0}},
+        {'A', {"singleplayer/load/checkpoints/011_title",213,243,0}}
+    };
+    static const std::map<char, Glyph> buttons = {
+        {'L', {"singleplayer/003_loadgame",4,24,4}}, {'O', {"008_options",5,29,4}},
+        {'C', {"options/005_controls",5,28,4}}, {'A', {"singleplayer/003_loadgame",50,74,4}},
+        {'P', {"008_options",31,51,4}}, {'N', {"008_options",115,138,4}},
+        {'I', {"008_options",76,87,4}}, {'E', {"010_help",31,54,4}},
+        {'W', {"singleplayer/001_newgame",52,83,4}}, {'R', {"015_credits",28,52,4}},
+        {'H', {"010_help",4,29,4}}, {'S', {"008_options",139,158,4}},
+        {'T', {"008_options",52,75,4}}, {'J', {"003_multiplayer",38,57,6}},
+        // The entire disabled GAME word is already present in GAME LOBBY.
+        {'G', {"multiplayer/005_gamelobby",5,109,4}}
+    };
+    const bool disabled = state == "DisabledImage";
+    const bool active = state == "ActiveImage";
+    const auto& alphabet = title ? headings : buttons;
+    const int margin = title ? 2 : 4, spacing = title ? 3 : 1;
+    const int height = title ? 39 : 35;
+    if (text.empty()) return nullptr;
+    // Use one span for GAME even when loading the unfocused button image.
+    const std::string letters = text.size() >= 4 && text.substr(text.size() - 4) == "GAME"
+        ? text.substr(0, text.size() - 3) : text;
+    int width = 2 * margin - spacing;
+    for (char c : letters)
+    {
+        if (c == ' ') { width += title ? 12 : 10; continue; }
+        auto it = alphabet.find(c);
+        if (it == alphabet.end()) return nullptr;
+        width += it->second.right - it->second.left + spacing;
+    }
+
+    // Decode each source once for this label. Keep palette indices until
+    // compositing so black shadow (41) stays distinct from transparent (0).
+    std::map<std::string, shared_ptr<SDL_Surface>> sources;
+    std::vector<Uint8> ink(width * height);
+    int pen = margin;
+    for (char c : letters)
+    {
+        if (c == ' ') { pen += title ? 12 : 10; continue; }
+        const auto& glyph = alphabet.at(c);
+        auto& surface = sources[glyph.source];
+        if (!surface)
+        {
+            std::string path = std::string("/states/menu/images/main/") + glyph.source + ".pcx";
+            Resource resource(path.c_str());
+            auto handle = g_pApp->GetResourceCache()->GetHandle(&resource);
+            if (!handle) return nullptr;
+            auto stream = SDL_RWFromMem(handle->GetDataBuffer(), handle->GetSize());
+            if (!stream) return nullptr;
+            surface.reset(IMG_LoadPCX_RW(stream), SDL_FreeSurface);
+            SDL_RWclose(stream);
+        }
+        const int rows = title ? 29 : 22;
+        if (!surface || !surface->format->palette || surface->format->palette->ncolors < 256 ||
+            surface->w < glyph.right || surface->h < glyph.top + rows) return nullptr;
+        for (int y = 0; y < rows; ++y)
+        {
+            auto row = static_cast<Uint8*>(surface->pixels) + (glyph.top + y) * surface->pitch;
+            for (int x = glyph.left; x < glyph.right; ++x)
+            {
+                // Form the J hook from the bowl and right stem of the U.
+                if (c == 'J' && y < 15 && x < 47) continue;
+                Uint8 color = row[x];
+                if (!color || color == 41) continue;
+                if (disabled && c != 'G')
+                {
+                    // The seven brown shades from the disabled GAME LOBBY.
+                    const auto rgb = surface->format->palette->colors[color];
+                    color = 85 - (rgb.g * 6 / 255);
+                }
+                ink[(y + (title ? 0 : margin)) * width + pen + x - glyph.left] = color;
+            }
+        }
+        pen += glyph.right - glyph.left + spacing;
+    }
+    // Full rules for headings and a mnemonic underline for selectable buttons.
+    const int ruleWidth = title ? width - 2 * margin : alphabet.at(letters.front()).right - alphabet.at(letters.front()).left;
+    // Three rows sampled from the heading and mnemonic rules in OPTIONS.
+    const Uint8 rule[] = { Uint8(title ? 58 : 43), Uint8(title ? 57 : 58), Uint8(title ? 69 : 59) };
+    if (!disabled)
+        for (int y = 0; y < 3; ++y)
+            for (int x = 0; x < ruleWidth; ++x)
+                ink[((title ? 34 : 28) + y) * width + margin + x] = rule[y];
+
+    auto label = shared_ptr<SDL_Surface>(SDL_CreateRGBSurface(0, width, height, 32,
+        0x00ff0000, 0x0000ff00, 0x000000ff, 0xff000000), SDL_FreeSurface);
+    if (!label) return nullptr;
+    auto palette = sources.begin()->second->format->palette->colors;
+    // Palette ramp at squared pixel distances from the selected LOAD GAME
+    // lettering. Use the nearest edge to join halos between adjacent letters.
+    static const Uint8 halo[] = {0,64,65,0,67,188,0,0,71,71,72,0,0,73,0,0,75,197,0,0,77,0};
+    for (int y = 0; y < height; ++y)
+    {
+        auto row = reinterpret_cast<Uint32*>(static_cast<Uint8*>(label->pixels) + y * label->pitch);
+        for (int x = 0; x < width; ++x)
+        {
+            Uint8 color = ink[y * width + x];
+            if (!color && active)
+            {
+                int nearest = 21;
+                for (int dy = -4; dy <= 4; ++dy)
+                    for (int dx = -4; dx <= 4; ++dx)
+                    {
+                        if (x + dx < 0 || x + dx >= width || y + dy < 0 || y + dy >= height) continue;
+                        const int d = dx * dx + dy * dy;
+                        if (d < nearest && ink[(y + dy) * width + x + dx]) nearest = d;
+                    }
+                color = halo[nearest];
+            }
+            else if (!color && x >= 2 && y >= 2 && ink[(y - 2) * width + x - 2]) color = 41;
+            const auto rgb = palette[color];
+            row[x] = color ? SDL_MapRGBA(label->format, rgb.r, rgb.g, rgb.b, 255) : 0;
+        }
+    }
+    SDL_Texture* texture = SDL_CreateTextureFromSurface(g_pApp->GetRenderer(), label.get());
+    return texture ? shared_ptr<Image>(new Image(texture)) : nullptr;
+}
+
 static shared_ptr<Image> LoadImageFromXmlElement(TiXmlElement* pElem)
 {
     if (pElem == NULL)
@@ -139,6 +283,9 @@ static shared_ptr<Image> LoadImageFromXmlElement(TiXmlElement* pElem)
     }
 
     std::string imagePath = pElem->GetText();
+    if (imagePath.compare(0, 6, "label:") == 0)
+        return MenuLabel(imagePath.substr(6), pElem->Value(),
+            pElem->Parent()->ToElement()->FirstChildElement("Heading") != nullptr);
     // Length has to be atleast 5: A.BCD - one char for name, dot and 3 chars extension
     if (imagePath.length() <= 5)
     {
@@ -486,6 +633,94 @@ void ScreenElementMenu::VSetVisible(bool visible)
     m_bIsVisible = visible;
 }
 
+// Extend a private copy of MENU.XML so packaged archives and cached XML stay intact.
+// Reuse the stock New Game, Load Game and Back buttons and their navigation.
+static bool AddCampaignPages(TiXmlElement& menu)
+{
+    TiXmlElement* single = nullptr;
+    for (auto page = menu.FirstChildElement("MenuPage"); page; page = page->NextSiblingElement("MenuPage"))
+    {
+        std::string name;
+        ParseValueFromXmlElem(&name, page->FirstChildElement("PageName"));
+        if (name == "MenuPage_SinglePlayer") single = page;
+    }
+    if (!single) return false;
+    auto addPage = [&](const char* name, const char* title, const char* parent,
+                       const char* first, const char* second) {
+        TiXmlElement page("MenuPage");
+        auto field = [](TiXmlElement& node, const char* key, const std::string& value) {
+            auto child = new TiXmlElement(key);
+            child->LinkEndChild(new TiXmlText(value.c_str()));
+            node.LinkEndChild(child);
+        };
+        auto link = [&](TiXmlElement& node, const char* target) {
+            TiXmlElement event("GeneratedEvent");
+            field(event, "Type", "SwitchPage");
+            field(event, "PageName", target);
+            node.InsertEndChild(event);
+        };
+        field(page, "PageName", name);
+        TiXmlElement escape("KeyboardEvent");
+        field(escape, "KeyType", "Escape");
+        link(escape, parent);
+        page.InsertEndChild(escape);
+        auto label = [&](const char* text, int y, const char* state, const char* target) {
+            TiXmlElement item("MenuItem");
+            field(item, "Name", text);
+            if (!target && std::string(state) == "Inactive") field(item, "Heading", "true");
+            field(item, "Type", target ? "Button" : "Text");
+            field(item, "State", state);
+            const std::string image = std::string("label:") + text;
+            field(item, "InactiveImage", image);
+            if (target)
+            {
+                // The first button letter is underlined, like the stock menu hotkeys.
+                field(item, "Hotkey", std::string(1, text[0]));
+                field(item, "ActiveImage", image);
+                link(item, target);
+            }
+            else if (std::string(state) == "Disabled") field(item, "DisabledImage", image);
+            TiXmlElement position("Position");
+            position.SetAttribute("x", 320); // Center of the original 640 x 480 menu.
+            position.SetAttribute("y", y);
+            item.InsertEndChild(position);
+            page.InsertEndChild(item);
+        };
+        label(title, 160, "Inactive", nullptr);
+        const bool online = std::string(name) == "MenuPage_OnlineCoop";
+        if (std::string(name) == "MenuPage_ChooseHero")
+        {
+            label(first, 210, "Active", "MenuPage_PlayClaw");
+            label(second, 245, "Inactive", "MenuPage_PlayScarlet");
+        }
+        else if (first)
+        {
+            label(first, 210, online ? "Disabled" : "Active", online ? nullptr : "MenuPage_LocalCoop");
+            label(second, 245, online ? "Disabled" : "Inactive", online ? nullptr : "MenuPage_OnlineCoop");
+        }
+        for (auto item = single->FirstChildElement("MenuItem"); item; item = item->NextSiblingElement("MenuItem"))
+        {
+            std::string key;
+            ParseValueFromXmlElem(&key, item->FirstChildElement("Name"));
+            if (!first && (key == "NEW_GAME_BUTTON" || key == "LOAD_GAME_BUTTON"))
+                page.InsertEndChild(*item);
+            if (key == "BACK_BUTTON")
+            {
+                TiXmlElement back(*item);
+                back.FirstChildElement("GeneratedEvent")->FirstChildElement("PageName")->FirstChild()->SetValue(parent);
+                if (online) back.FirstChildElement("State")->FirstChild()->SetValue("Active");
+                page.InsertEndChild(back);
+            }
+        }
+        menu.InsertEndChild(page);
+    };
+    addPage("MenuPage_ChooseHero", "SINGLE PLAYER", "MenuPage_Main", "CLAW", "SCARLET");
+    addPage("MenuPage_Multiplayer", "MULTIPLAYER", "MenuPage_Main", "LOCAL COOP", "ONLINE COOP");
+    addPage("MenuPage_LocalCoop", "LOCAL COOP", "MenuPage_Multiplayer", nullptr, nullptr);
+    addPage("MenuPage_OnlineCoop", "ONLINE COOP", "MenuPage_Multiplayer", "HOST GAME", "JOIN GAME");
+    return true;
+}
+
 bool ScreenElementMenu::Initialize(TiXmlElement* pElem)
 {
     assert(m_pRenderer != NULL);
@@ -554,6 +789,15 @@ bool ScreenElementMenu::Initialize(TiXmlElement* pElem)
     //
     ParseValueFromXmlElem(&m_MenuEnterSound, pElem->FirstChildElement("MenuEnterSound"));
 
+    shared_ptr<TiXmlElement> expanded;
+    if (m_MenuType == MenuType_MainMenu && m_DefaultMenuPage == MenuPage_Main)
+    {
+        expanded.reset(new TiXmlElement(*pElem));
+        if (!AddCampaignPages(*expanded)) return false;
+        pElem = expanded.get();
+        if (Coop().enabled) m_DefaultMenuPage = MenuPage_LocalCoop;
+    }
+
     // Load all menu pages
     for (TiXmlElement* pMenuPageElem = pElem->FirstChildElement("MenuPage");
         pMenuPageElem != NULL;
@@ -591,9 +835,33 @@ void ScreenElementMenu::SwitchPageDelegate(IEventDataPtr pEventData)
         static_pointer_cast<EventData_Menu_SwitchPage>(pEventData);
 
     MenuPage pageType = StringToMenuPageEnum(pCastEventData->GetNewPageName());
+    // Insert the hero picker only on entry from Main and on Back from the
+    // solo campaign page. Level and checkpoint pages keep their stock routes.
+    if (m_MenuType == MenuType_MainMenu && m_MenuPageMap.count(MenuPage_ChooseHero))
+    {
+        if (pageType == MenuPage_PlayClaw || pageType == MenuPage_PlayScarlet)
+        {
+            SelectedHero() = pageType == MenuPage_PlayScarlet ? SoloHero::Scarlet : SoloHero::Claw;
+            pageType = MenuPage_SinglePlayer;
+        }
+        else if (pageType == MenuPage_SinglePlayer)
+        {
+            if (m_pActiveMenuPage == m_MenuPageMap[MenuPage_Main]) pageType = MenuPage_ChooseHero;
+            else if (Coop().enabled) pageType = MenuPage_LocalCoop;
+        }
+        else if (pageType == MenuPage_Main && m_pActiveMenuPage == m_MenuPageMap[MenuPage_SinglePlayer])
+            pageType = MenuPage_ChooseHero;
+        if (pageType == MenuPage_LocalCoop || pageType == MenuPage_Main || pageType == MenuPage_ChooseHero)
+            SelectedHero() = SoloHero::Claw;
+    }
     auto findIt = m_MenuPageMap.find(pageType);
     if (findIt != m_MenuPageMap.end())
     {
+        if (pageType == MenuPage_LocalCoop || pageType == MenuPage_SinglePlayer)
+            g_pApp->GetGameLogic()->SelectCampaign(pageType == MenuPage_LocalCoop);
+        const std::string route = pageType == MenuPage_LocalCoop ? "MenuPage_LocalCoop" :
+            pageType == MenuPage_ChooseHero ? "MenuPage_ChooseHero" : pCastEventData->GetNewPageName();
+        LOG("[MENU] " + route);
         m_pActiveMenuPage = findIt->second;
         m_pActiveMenuPage->OnPageLoaded();
     }
@@ -956,8 +1224,18 @@ bool ScreenElementMenuPage::MoveToMenuItemIdx(int oldIdx, int idxIncrement, bool
     return true;
 }
 
+// Re-evaluate the original New Game and Load Game conditions on every entry.
+void ScreenElementMenuItem::RefreshCheckpointLock()
+{
+    if (m_RequiredLevel < 0) return;
+    auto saves = g_pApp->GetGameLogic()->GetGameSaveMgr();
+    m_State = saves->HasCheckpointSave(m_RequiredLevel, m_RequiredCheckpoint)
+        ? m_UnlockedState : m_LockedState;
+}
+
 void ScreenElementMenuPage::OnPageLoaded()
 {
+    for (auto& item : m_MenuItems) item->RefreshCheckpointLock();
     // Focus on first active button
     MoveToMenuItemIdx(m_MenuItems.size() - 1, 1, false);
 }
@@ -1086,11 +1364,11 @@ bool ScreenElementMenuItem::Initialize(TiXmlElement* pElem)
             ParseValueFromXmlElem(&checkpoint, pStateConditionElem->FirstChildElement("Checkpoint"));
             assert(level != -1 && checkpoint != -1);
 
-            if (g_pApp->GetGameLogic()->GetGameSaveMgr()->HasCheckpointSave(level, checkpoint))
-            {
-                ParseValueFromXmlElem(&menuItemStateStr, pStateConditionElem->FirstChildElement("ConditionForState"));
-                m_State = StringToMenuItemStateEnum(menuItemStateStr);
-            }
+            m_RequiredLevel = level;
+            m_RequiredCheckpoint = checkpoint;
+            m_LockedState = m_State;
+            m_UnlockedState = StringToMenuItemStateEnum(conditionForStateStr);
+            RefreshCheckpointLock();
         }
     }
 
@@ -1287,6 +1565,12 @@ bool ScreenElementMenuItem::Initialize(TiXmlElement* pElem)
         }
     }
 
+    auto inactive = pElem->FirstChildElement("InactiveImage");
+    if (inactive && std::string(inactive->GetText()).compare(0, 6, "label:") == 0 && m_Images.count(m_State))
+    {
+        m_Position.x -= m_Images[m_State]->GetWidth() / 2;
+        m_DefaultPosition = m_Position;
+    }
     if (m_Images.empty())
     {
         LOG_ERROR("No images for menu item: " + m_Name);

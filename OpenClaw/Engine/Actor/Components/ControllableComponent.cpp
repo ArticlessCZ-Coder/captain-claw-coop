@@ -1,4 +1,8 @@
 #include "ControllableComponent.h"
+#include "../../GameApp/Solo.h"
+#include "../../Graphics2D/Image.h"
+#include "ScarletFlip.h"
+#include <SDL2/SDL_image.h>
 #include "../../GameApp/ScarletVoice.h"
 #include "../../Events/Events.h"
 #include "../../Events/EventMgr.h"
@@ -105,6 +109,134 @@ bool ClawControllableComponent::VInitDelegate(TiXmlElement* data)
     return true;
 }
 
+// The standard player still owns input, combat events and checkpoints.
+// Only the drawing follows Scarlet's pose sheet, indexed by the live ANI frame.
+struct SoloScarlet
+{
+    std::vector<shared_ptr<Image>> frames; // Level-local textures, including lift poses.
+    unsigned jumps = 0, flipMs = ScarletFlipDuration; // One turn per fourth jump.
+    unsigned leftMs = 0, rightMs = 0; // Recent ground movement for a reversal.
+    bool backward = false, facingRight = false; // Facing is held through a turn.
+
+    bool Load()
+    {
+        for (int i = 0; i <= 101; ++i)
+        {
+            std::string path = "scarlet-frames/" + ToStr(i) + ".png";
+            SDL_Texture* texture = IMG_LoadTexture(g_pApp->GetRenderer(), path.c_str());
+            if (!texture)
+            {
+                LOG_ERROR("[SOLO] Could not load " + path + ", falling back to Claw");
+                return false;
+            }
+            frames.push_back(std::make_shared<Image>(texture));
+        }
+        ScarletVoice::Reset();
+        LOG("[SOLO] Scarlet ready");
+        return true;
+    }
+
+    void Jump(double input, Direction direction)
+    {
+        backward = (input > 0 && leftMs) || (input < 0 && rightMs);
+        facingRight = input == 0 ? direction == Direction_Right : input > 0;
+        flipMs = (++jumps % 4 == 0 || backward) ? 0 : ScarletFlipDuration;
+        leftMs = rightMs = 0;
+    }
+
+    void Draw(ActorRenderComponent* render, Animation* anim, PhysicsComponent* physics, uint32 ms)
+    {
+        // Per-frame correspondence from the project animation viewer. The
+        // engine, not this table, decides duration and when a hit lands.
+        static const std::map<std::string, std::vector<int>> poses = {
+            {"swipe", {38,39,40,41,28,29,38}},
+            {"duckswipe", {43,44,44,45,42}},
+            {"jumpswipe", {46,47,48,49}},
+            {"uppercut", {26,27,27,26}},
+            {"kick", {22,23,24,24,25,22}},
+            {"stand", {0,1,2,3,3,2,1,0}},
+            {"walk", {4,5,6,7,16,17,18,19,20,21}},
+            {"jump", {54,55,56,8,57,56,57,8,57,56,57,56,57,56,57,56,57,56,57,56,57,56,57,56,57,56,57}},
+            {"fall", {58,59,60,61}},
+            {"duck", {42}},
+            {"lookup", {50,51}},
+            {"land", {52,53}},
+            {"teeter", {62,63,64,65,64,63,62,63}},
+            {"idle", {0,66,67,66,1,2,68,66,67,68,69,67,66,67,68,69,68,67,66,67,69,68,67,66,0}},
+            {"damage1", {14,53}},
+            {"damage2", {14,53}},
+            {"highfall", {57}},
+            {"spikedeath", {14,15,15}},
+            {"climb", {86,86,87,87,88,88,88,88,87,87,86,86}},
+            {"climbdown", {88,88,87,87,86,86,86,86,87,87,88,88}},
+            {"topclimb", {86,87,88,89,89,53,0}},
+            {"topclimbdown", {0,53,89,89,88,87,86}},
+            {"swing", {90,91,92,93}},
+            {"pistol", {70,71,71,72,73,73,71,70,0}},
+            {"duckpistol", {74,75,75,75,76,77,77,75,75,74,42}},
+            {"jumppistol", {79,80,81,78}},
+            {"magic", {82,82,83}},
+            {"jumpmagic", {78,85,85,78}},
+            {"duckmagic", {74,84}},
+            {"predynamite", {70,94,94,95,95,95,95}},
+            {"postdynamite", {96,0}},
+            {"duckpredynamite", {97}},
+            {"duckpostdynamite", {45}},
+            {"jumpdynamite", {98}},
+            {"emptypistol", {70,71,71,71,70,0}},
+            {"duckemptypistol", {74,75,75,75,74,42,42}},
+            {"emptyjumppistol", {79,78}},
+            {"emptymagic", {66,0}},
+            {"emptyjumpmagic", {55,56,57,56,55}},
+            {"duckemptymagic", {42}},
+            {"emptydynamite", {70,66,68,0}},
+            {"duckemptydynamite", {42}},
+            {"emptyjumpdynamite", {8}},
+            {"freeze", {0}},
+            {"falldeath", {61,15}},
+            {"lift", {99,100}},
+            {"lift2", {100}},
+            {"liftwalk", {100,101,100,101}},
+            {"ducklift", {99,100}},
+            {"throw", {100,96}},
+            {"climbidle", {87,87}},
+            {"powerupswipe", {38,39,40,41,41,28,29,38}},
+            {"duckpowerupswipe", {43,44,44,44,45,42}},
+            {"jumppowerupswipe", {46,47,47,48,49}},
+            {"ninjakick", {22,23,24,24,25,22}},
+            {"quickland", {53}},
+            {"punch", {26,27,26}},
+            {"duckattack", {43,44,45,42}},
+        };
+        auto name = anim ? anim->GetName() : std::string("stand");
+        auto clip = poses.find(name);
+        int frame = 0;
+        if (clip != poses.end() && anim)
+        {
+            const auto idx = anim->GetCurrentAnimationFrame()->idx;
+            frame = idx < clip->second.size() ? clip->second[idx] : clip->second.back();
+        }
+        leftMs = ms >= leftMs ? 0 : leftMs - ms;
+        rightMs = ms >= rightMs ? 0 : rightMs - ms;
+        if (name == "walk" && physics->IsOnGround())
+        {
+            const double vx = physics->GetVelocity().x;
+            if (vx < 0) leftMs = 150; // Same turn window as the partner controller.
+            if (vx > 0) rightMs = 150;
+        }
+        if (name != "jump" && name != "fall") flipMs = ScarletFlipDuration;
+        int angle = 0;
+        bool mirror = !render->IsMirrored();
+        if (flipMs < ScarletFlipDuration)
+        {
+            ScarletFlipPose(flipMs, backward, frame, angle);
+            mirror = facingRight;
+            flipMs += ms;
+        }
+        render->SetSoloPose(frames[frame], mirror, angle);
+    }
+};
+
 void ClawControllableComponent::VPostInit()
 {
     ControllableComponent::VPostInit();
@@ -129,6 +261,20 @@ void ClawControllableComponent::VPostInit()
     pHealthComponent->AddObserver(this);
 
     m_pPhysicsComponent = m_pOwner->GetPhysicsComponent().get();
+    if (SelectedHero() == SoloHero::Scarlet)
+    {
+        m_SoloScarlet.reset(new SoloScarlet());
+        if (!m_SoloScarlet->Load())
+        {
+            m_SoloScarlet.reset();
+            SelectedHero() = SoloHero::Claw;
+        }
+        else
+        {
+            ScarletVoice::SetSpeaker(m_pOwner->GetGUID());
+            m_SoloScarlet->Draw(m_pRenderComponent, nullptr, m_pPhysicsComponent, 0);
+        }
+    }
 
     // Sounds that play when claw takes some damage
     m_TakeDamageSoundList.push_back(SOUND_CLAW_TAKE_DAMAGE1);
@@ -329,6 +475,11 @@ void ClawControllableComponent::UpdateTeeterState()
 
 void ClawControllableComponent::VUpdate(uint32 msDiff)
 {
+    if (m_SoloScarlet)
+    {
+        ScarletVoice::Update();
+        m_SoloScarlet->Draw(m_pRenderComponent, m_pClawAnimationComponent->GetCurrentAnimation().get(), m_pPhysicsComponent, msDiff);
+    }
     UpdateTeeterState();
 
     if (m_State == ClawState_Standing ||
@@ -602,6 +753,8 @@ void ClawControllableComponent::VOnStartJumping()
         return;
     }
 
+    if (m_SoloScarlet && m_State != ClawState_Jumping)
+        m_SoloScarlet->Jump(m_pPhysicsComponent->RequestedHorizontalSpeed(), m_Direction);
     m_pClawAnimationComponent->SetAnimation("jump");
     m_State = ClawState_Jumping;
 }

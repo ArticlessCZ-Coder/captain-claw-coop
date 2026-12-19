@@ -1,4 +1,8 @@
 #include "GameHUD.h"
+#include "../GameApp/Coop.h"
+#include "../GameApp/Solo.h"
+#include <SDL2/SDL_image.h>
+#include <SDL2/SDL2_gfxPrimitives.h>
 #include "../GameApp/BaseGameApp.h"
 #include "../Resource/ResourceCache.h"
 #include "../Scene/SceneNodes.h"
@@ -42,6 +46,7 @@ ScreenElementHUD::~ScreenElementHUD()
     IEventMgr::Get()->VRemoveListener(MakeDelegate(this, &ScreenElementHUD::BossFightEndedDelegate), EventData_Boss_Fight_Ended::sk_EventType);
 
     m_HUDElementsMap.clear();
+    if (m_Portrait) SDL_DestroyTexture(m_Portrait);
 
     if (m_pFPSTexture) { SDL_DestroyTexture(m_pFPSTexture); }
     if (m_pPositionTexture) { SDL_DestroyTexture(m_pPositionTexture); }
@@ -78,6 +83,11 @@ bool ScreenElementHUD::Initialize(SDL_Renderer* pRenderer, shared_ptr<CameraNode
         m_LivesNumbers[i] = PidResourceLoader::LoadAndReturnImage("/game/images/interface/smallnumbers/000.pid", g_pApp->GetCurrentPalette());
     }
 
+    if ((Coop().enabled || SelectedHero() == SoloHero::Scarlet) && !m_Portrait)
+    {
+        m_Portrait = IMG_LoadTexture(m_pRenderer, "scarlet-frames/0.png");
+        if (!m_Portrait) LOG_WARNING("[COOP] Missing Scarlet HUD portrait");
+    }
     UpdateFPS(0);
 
     return true;
@@ -92,13 +102,15 @@ void ScreenElementHUD::VOnRender(uint32 msDiff)
 {
     Point scale = g_pApp->GetScale();
     int cameraWidth = m_pCamera->GetWidth();
+    const int shift = Coop().enabled ? SDL2HUDSceneNode::SharedOffset((int)(cameraWidth / scale.x)) : 0;
+    if (Coop().ready) DrawPartner();
 
     if (IsElementVisible("score"))
     {
         // Render score numbers
         for (int i = 0; i < SCORE_NUMBERS_COUNT; i++)
         {
-            SDL_Rect renderRect = { 40 + i * 13, 5, m_ScoreNumbers[i]->GetWidth(), m_ScoreNumbers[i]->GetHeight() };
+            SDL_Rect renderRect = { shift + 40 + i * 13, 5, m_ScoreNumbers[i]->GetWidth(), m_ScoreNumbers[i]->GetHeight() };
             SDL_RenderCopy(m_pRenderer, m_ScoreNumbers[i]->GetTexture(), NULL, &renderRect);
         }
     }
@@ -133,6 +145,13 @@ void ScreenElementHUD::VOnRender(uint32 msDiff)
 
     if (IsElementVisible("lives"))
     {
+        if (SelectedHero() == SoloHero::Scarlet && m_Portrait)
+        {
+            // Same face crop as the partner HUD, facing inward from the right.
+            SDL_Rect face = {63, 19, 35, 27};
+            SDL_Rect dst = {(int)(cameraWidth / scale.x) - 22, 64, 22, 18};
+            SDL_RenderCopy(m_pRenderer, m_Portrait, &face, &dst);
+        }
         // Render lives numbers
         for (int i = 0; i < LIVES_NUMBERS_COUNT; i++)
         {
@@ -150,7 +169,7 @@ void ScreenElementHUD::VOnRender(uint32 msDiff)
         // Render stopwatch numbers
         for (int i = 0; i < STOPWATCH_NUMBERS_COUNT; i++)
         {
-            SDL_Rect renderRect = { 40 + i * 13, 45, m_StopwatchNumbers[i]->GetWidth(), m_StopwatchNumbers[i]->GetHeight() };
+            SDL_Rect renderRect = { shift + 40 + i * 13, 45, m_StopwatchNumbers[i]->GetWidth(), m_StopwatchNumbers[i]->GetHeight() };
             SDL_RenderCopy(m_pRenderer, m_StopwatchNumbers[i]->GetTexture(), NULL, &renderRect);
         }
     }
@@ -160,7 +179,7 @@ void ScreenElementHUD::VOnRender(uint32 msDiff)
         SDL_Rect renderRect;
         SDL_QueryTexture(m_pFPSTexture, NULL, NULL, &renderRect.w, &renderRect.h);
         renderRect.x = (int)((m_pCamera->GetWidth() / 2) / scale.x - 20);
-        renderRect.y = (int)(15 / scale.y);
+        renderRect.y = Coop().enabled ? 84 : (int)(15 / scale.y); // Below the shared stopwatch.
         SDL_RenderCopy(m_pRenderer, m_pFPSTexture, NULL, &renderRect);
     }
 
@@ -227,6 +246,67 @@ static void SetImageText(uint32 newValue, uint32 divider, shared_ptr<Image>* pFi
         {
             pField[i]->SetOffset(4, 0);
         }
+    }
+}
+
+// Mirror the icons, never the text. Match Claw's digit baselines and spacing.
+void ScreenElementHUD::DrawPartner()
+{
+    const auto& team = Coop();
+    auto icon = [&](const char* key, bool lives = false) {
+        auto it = m_HUDElementsMap.find(key);
+        if (it != m_HUDElementsMap.end())
+            it->second->DrawIcon(m_pRenderer, m_pCamera.get(), true, lives);
+    };
+    if (m_LastHealth != team.health)
+    {
+        m_LastHealth = team.health;
+        SetImageText(team.health, 100, m_PartnerHealth, HEALTH_NUMBERS_COUNT, "/game/images/interface/healthnumbers/00");
+    }
+    if (m_LastAmmo != team.ammo)
+    {
+        m_LastAmmo = team.ammo;
+        SetImageText(team.ammo, 10, m_PartnerAmmo, AMMO_NUMBERS_COUNT, "/game/images/interface/smallnumbers/00");
+    }
+    auto digit = [&](const shared_ptr<Image>& image, int x, int y) {
+        if (!image) return;
+        SDL_Rect dst = { x, y + image->GetOffsetY(), image->GetWidth(), image->GetHeight() };
+        SDL_RenderCopy(m_pRenderer, image->GetTexture(), nullptr, &dst);
+    };
+    if (IsElementVisible("health"))
+    {
+        icon("health");
+        // Fixed 11-pixel cells keep narrow ones from moving into the previous digit.
+        for (int i = 0; i < HEALTH_NUMBERS_COUNT; ++i)
+            digit(m_PartnerHealth[i], 28 + i * 11 + m_PartnerHealth[i]->GetOffsetX(), 2);
+    }
+    icon(team.weapon == AmmoType_Magic ? "magic" : team.weapon == AmmoType_Dynamite ? "dynamite" : "pistol");
+    for (int i = 0; i < AMMO_NUMBERS_COUNT; ++i)
+        digit(m_PartnerAmmo[i], 30 + i * (m_PartnerAmmo[i]->GetWidth() + m_PartnerAmmo[i]->GetOffsetX()), 43);
+
+    if (IsElementVisible("lives"))
+    {
+        icon("lives", true);
+        // Same life pool as Claw. Crop ear tips through chin, facing inward.
+        if (m_Portrait)
+        {
+            SDL_Rect face = { 63, 19, 35, 27 };
+            SDL_Rect dst = { 0, 64, 22, 18 };
+            SDL_RenderCopyEx(m_pRenderer, m_Portrait, &face, &dst, 0, nullptr, SDL_FLIP_HORIZONTAL);
+        }
+        digit(m_LivesNumbers[0], 33, 71);
+    }
+
+    // Only transient states need text. Keep the boss meter free.
+    std::string status;
+    if (team.health <= 0) status = std::to_string((team.reviveMs + 999) / 1000) + "s";
+    else if (team.bubble) status = "BUBBLE";
+    else if (team.charging) status = "THROW...";
+    if (!team.connected) status += status.empty() ? "PAD" : " PAD";
+    if (!status.empty())
+    {
+        stringRGBA(m_pRenderer, 6, 90, status.c_str(), 0, 0, 0, 255);
+        stringRGBA(m_pRenderer, 5, 89, status.c_str(), 255, 218, 112, 255);
     }
 }
 

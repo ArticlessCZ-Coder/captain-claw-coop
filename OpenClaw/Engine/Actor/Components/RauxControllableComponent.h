@@ -159,6 +159,10 @@ private:
     uint32 m_FlipMs = 0;
     uint32 m_AttackMs = 0;
     bool m_Flipping = false;
+    bool m_Backflip = false; // Reverse the usual forward rotation on a quick turn.
+    bool m_FlipRight = false; // Hold visual facing while air control stays live.
+    int m_JumpInputX = 0; // Input is read before physics confirms takeoff.
+    uint32 m_RunLeftMs = 0, m_RunRightMs = 0; // Recent ground movement only.
 
     RauxState m_State;
     Direction m_Direction;

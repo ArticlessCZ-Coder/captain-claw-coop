@@ -38,7 +38,11 @@ enum MenuPage
 
     // Pages accessible from MenuPage_Main
     MenuPage_SinglePlayer,
-    MenuPage_Multiplayer,                  // Unused
+    MenuPage_Multiplayer,
+    MenuPage_LocalCoop,
+    MenuPage_OnlineCoop,
+    MenuPage_ChooseHero,
+    MenuPage_PlayClaw, MenuPage_PlayScarlet, // Routes into the same campaign page.
     MenuPage_ReplayMovies,                 // Unused
     MenuPage_Options, 
     MenuPage_Credits,                      
@@ -278,6 +282,7 @@ public:
     std::string GetName() const { return m_Name; }
 
     MenuItemState GetState() { return m_State; }
+    void RefreshCheckpointLock();
     bool SetState(MenuItemState state);
     bool Focus();
     bool CanBeFocused();
@@ -289,6 +294,9 @@ public:
 private:
     std::string m_Name;
     MenuItemState m_State;
+    // Retain XML conditions because the campaign can change after menu creation.
+    int m_RequiredLevel = -1, m_RequiredCheckpoint = -1;
+    MenuItemState m_LockedState, m_UnlockedState;
     Point m_DefaultPosition;
     Point m_Position;
     bool m_bVisible;

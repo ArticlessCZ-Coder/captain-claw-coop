@@ -312,7 +312,19 @@ Neověřeno poslechem: jak hlášky znějí a jestli sedí hlasitost (220).
 Neověřené jsou i situace, které chtějí gamepad nebo souboj: zabití,
 střelba, meče, zranění, Back.
 
+## Single Player
+
+Při výběru Scarlet ji `ClawControllableComponent` zaregistruje jako mluvčí
+a aktualizuje přehrávání i bez druhého hráče. `ScarletVoice::NoteSoundPlayed`
+zachytí číslované hlasové repliky Clawa a podle události vybere existující
+nahrávku Scarlet pro zásah, zbraň, meč, zabití, radost, odmítnutí či čekání.
+Chybějící nahrávka zůstane tichá. Zvuky prostředí a zbraní se přehrávají
+jako v původní kampani.
+
 ## Historie změn
+
+- **2026-12-19:** Volba Scarlet v Single Player používá její existující
+  hlasové nahrávky místo číslovaných hlášek Clawa.
 
 - **2026-12-19:** Nahrávky všech 49 hlášek (ElevenLabs) převedené do hry. Scarlet má
   nad hlavou vykřičník, když mluví. Claw a Scarlet se střídají a

@@ -1,6 +1,11 @@
 # Online co-op přes P2P: návrh (zatím neimplementováno)
 
-Stav: **jen plán.** Kód pro síťovou hru zatím neexistuje. Tento dokument
+V nabídce **Multiplayer → Online Coop** jsou vidět **Host Game** a
+**Join Game**. Obě položky jsou zašedlé a nelze je aktivovat. Back,
+Escape a tlačítko B vracejí do Multiplayer. Stránku přidává
+`AddCampaignPages` v `UserInterface/UserInterface.cpp`.
+
+Síťová hra je zatím v návrhu. Tento dokument
 popisuje, na čem se majitel domluvil, aby na to mohl navázat kdokoli
 (Claude Code, Codex nebo člověk) bez dalšího vyjednávání. Při implementaci
 ho přepiš na popis skutečného stavu a doplň Historii změn.
@@ -113,6 +118,12 @@ Otevřené otázky pro krok 1:
 - Pauza a menu: co se stane, když jeden hráč otevře menu.
 
 ## Historie změn
+
+- **2026-12-19:** Klávesa O v Multiplayer otevírá Online Coop. Neaktivní
+  položky používají původní hnědou paletu popsanou v [COOP.md](COOP.md).
+
+- **2026-12-19:** Do hlavního menu přibyla stránka Online Coop s neaktivními
+  volbami Host Game a Join Game. Neotevírá žádné síťové spojení.
 
 - **2026-12-19:** Sepsán návrh online co-opu podle požadavků majitele
   (zdarma, bez registrací, bez dalšího softwaru). Zatím bez kódu.

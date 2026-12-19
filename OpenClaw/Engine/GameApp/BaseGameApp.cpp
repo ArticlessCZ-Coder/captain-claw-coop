@@ -134,7 +134,6 @@ bool BaseGameApp::Initialize(int argc, char** argv)
         {
             Coop().enabled = true;
             Coop().resume = mode == "--coop-continue";
-            m_GameOptions.savesFile = "COOP-SAVES.XML";
             m_DebugOptions.bSkipMenu = mode != "--coop-menu";
             if (m_DebugOptions.bSkipMenu) m_DebugOptions.skipMenuToLevel = 1;
             LOG("[COOP] Local campaign");

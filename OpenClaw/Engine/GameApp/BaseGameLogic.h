@@ -25,6 +25,8 @@ public:
     virtual ~BaseGameLogic();
 
     bool Initialize();
+    // Menu selection changes the save source before evaluating level locks.
+    void SelectCampaign(bool local);
 
     /*// IGameLogic interface
     virtual WeakActorPtr VGetActorPtr(const uint32 actorId);
@@ -129,6 +131,8 @@ protected:
     bool m_RenderDiagnostics;
     shared_ptr<IGamePhysics> m_pPhysics;
     shared_ptr<LevelData> m_pCurrentLevel;
+    bool LoadCampaignSaves();
+    std::string m_SoloSaveFile; // Keep custom config paths across mode changes.
     shared_ptr<GameSaveMgr> m_pGameSaveMgr;
 
     int m_SelectedLevel;

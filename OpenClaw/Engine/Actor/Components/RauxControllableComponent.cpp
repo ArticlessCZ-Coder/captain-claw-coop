@@ -1,4 +1,5 @@
 #include "RauxControllableComponent.h"
+#include "ScarletFlip.h"
 #include "PhysicsComponent.h"
 #include "RenderComponent.h"
 #include "../../Graphics2D/Image.h"
@@ -278,6 +279,8 @@ void RauxControllableComponent::Rejoin(const Point& position, bool revive)
     VDetachFromRope();
     m_State = RauxState_Standing;
     m_Ducked = m_DownHeld = m_Flipping = false;
+    m_RunLeftMs = m_RunRightMs = 0;
+    m_JumpInputX = 0;
     m_SeparatedMs = m_LookMs = m_LandingMs = 0;
     m_pPhysicsComponent->SetCurrentSpeed(Point(0, 0));
     m_pPhysicsComponent->SetVelocity(Point(0, 0));
@@ -391,6 +394,8 @@ void RauxControllableComponent::StartBubble(const char* reason, bool revive)
     VDetachFromRope();
     m_State = RauxState_Jumping;
     m_Ducked = m_DownHeld = m_Flipping = false;
+    m_RunLeftMs = m_RunRightMs = 0;
+    m_JumpInputX = 0;
     m_LookMs = m_LandingMs = m_SeparatedMs = 0;
     team.charging = false;
     m_pPhysicsComponent->SetCurrentSpeed(Point(0, 0));
@@ -677,23 +682,13 @@ void RauxControllableComponent::UpdateScarlet(uint32 msDiff)
     // Keep spinning across the apex. Attacks and hits interrupt the flip.
     if (m_State != RauxState_Jumping && m_State != RauxState_Falling) m_Flipping = false;
     int angle = 0;
+    bool mirror = m_Direction == Direction_Right;
     if (m_Flipping)
     {
-        // The last drawing is already upright. Space the tucked poses
-        // through the turn and ease into the landing over the final steps.
-        static const int keyAngles[] = { 0, 45, 90, 135, 180, 225, 270, 360 };
-        static const int phases[] = {
-              0,  15,  30,  45,  60,  75,  90, 105,
-            120, 135, 150, 165, 180, 195, 210, 225,
-            240, 255, 270, 290, 310, 330, 348, 360
-        };
-        const int target = phases[m_FlipMs / 15];
-        int key = 0;
-        while (key < 7 && target > (keyAngles[key] + keyAngles[key + 1]) / 2) ++key;
-        frame = 30 + key;
-        angle = target - keyAngles[key];
+        ScarletFlipPose(m_FlipMs, m_Backflip, frame, angle);
+        mirror = m_FlipRight;
         m_FlipMs += msDiff;
-        if (m_FlipMs >= sizeof(phases) / sizeof(phases[0]) * 15) m_Flipping = false;
+        if (m_FlipMs >= ScarletFlipDuration) m_Flipping = false;
     }
     if (m_OnRope || IsClimbing())
     {
@@ -720,6 +715,7 @@ void RauxControllableComponent::UpdateScarlet(uint32 msDiff)
         LOG_ERROR("Missing Scarlet pose " + ToStr(frame));
         frame = 0;
     }
+    m_pRenderComponent->SetMirrored(mirror);
     m_pRenderComponent->SetPoseOverride(m_ScarletFrames[frame], angle);
 }
 
@@ -823,6 +819,10 @@ void RauxControllableComponent::UpdateRanged(uint32 msDiff, bool pressed, bool h
 
 void RauxControllableComponent::ReadInput(uint32 msDiff)
 {
+    // Allow a short neutral stick crossing, but never count aerial steering.
+    m_RunLeftMs = msDiff >= m_RunLeftMs ? 0 : m_RunLeftMs - msDiff;
+    m_RunRightMs = msDiff >= m_RunRightMs ? 0 : m_RunRightMs - msDiff;
+    m_JumpInputX = 0;
     GamepadState pad = Gamepad::Read(0);
     if (Coop().enabled)
     {
@@ -911,6 +911,18 @@ void RauxControllableComponent::ReadInput(uint32 msDiff)
         OnAttack();
     }
 
+    if (!m_ScarletFrames.empty() && bOnGround && !m_DownHeld)
+    {
+        // Roughly two 80 ms running poses to reverse and press jump.
+        constexpr uint32 turnWindowMs = 150;
+        if (m_State == RauxState_Walking)
+        {
+            const double vx = m_pPhysicsComponent->GetVelocity().x;
+            if (vx < 0) m_RunLeftMs = turnWindowMs;
+            if (vx > 0) m_RunRightMs = turnWindowMs;
+        }
+        if (pad.bJump) m_JumpInputX = pad.moveX;
+    }
     Point move(0, 0);
     move.x = pad.moveX * MOVE_SPEED * (float)msDiff;
     if (pad.bJump && !m_DownHeld)
@@ -1011,7 +1023,12 @@ void RauxControllableComponent::VOnStartJumping()
 
     if (!m_ScarletFrames.empty() && m_State != RauxState_Jumping)
     {
-        m_Flipping = (++m_JumpCount % 4 == 0);
+        m_Backflip = (m_JumpInputX > 0 && m_RunLeftMs) || (m_JumpInputX < 0 && m_RunRightMs);
+        m_Flipping = (++m_JumpCount % 4 == 0) || m_Backflip;
+        m_FlipRight = m_JumpInputX ? m_JumpInputX > 0 : m_Direction == Direction_Right;
+        m_RunLeftMs = m_RunRightMs = 0;
+        if (m_Flipping)
+            LOG(std::string("[SCARLET] ") + (m_Backflip ? "Backflip" : "Front flip") + (m_FlipRight ? " right" : " left"));
         m_FlipMs = 0;
     }
     m_pAnimationComponent->SetAnimation("jump");
@@ -1026,7 +1043,7 @@ bool RauxControllableComponent::VOnDirectionChange(Direction direction)
     }
 
     m_Direction = direction;
-    m_pRenderComponent->SetMirrored(direction == Direction_Right);
+    m_pRenderComponent->SetMirrored(m_Flipping ? m_FlipRight : direction == Direction_Right);
     return true;
 }
 

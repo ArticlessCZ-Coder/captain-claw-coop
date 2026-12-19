@@ -1,5 +1,7 @@
 #include "Scene.h"
 #include "HUDSceneNode.h"
+#include "../GameApp/Coop.h"
+#include "../GameApp/Solo.h"
 #include "../Actor/Components/RenderComponent.h"
 #include "../Graphics2D/Image.h"
 #include "../GameApp/BaseGameApp.h"
@@ -26,8 +28,13 @@ void SDL2HUDSceneNode::VRender(Scene* pScene)
         return;
     }
 
+    DrawIcon(pScene->GetRenderer(), pScene->GetCamera().get(), false);
+}
+
+void SDL2HUDSceneNode::DrawIcon(SDL_Renderer* renderer, CameraNode* camera, bool partner, bool lives)
+{
+    const int width = (int)(camera->GetWidth() / g_pApp->GetScale().x);
     HUDRenderComponent* hrc = static_cast<HUDRenderComponent*>(m_pRenderComponent);
-    Point scale = g_pApp->GetScale();
 
     shared_ptr<Image> actorImage = MakeStrongPtr(hrc->GetCurrentImage());
     if (!actorImage)
@@ -42,12 +49,12 @@ void SDL2HUDSceneNode::VRender(Scene* pScene)
     int x = (int32)(m_Properties.GetPosition().x - actorImage->GetWidth() / 2 + offsetX);
     if (hrc->IsAnchoredRight())
     {
-        x += (int)((pScene->GetCamera()->GetWidth()) / scale.x);
+        x += width;
     }
     int32 y = (int)(m_Properties.GetPosition().y - actorImage->GetHeight() / 2 + offsetY);
     if (hrc->IsAnchoredBottom())
     {
-        y += (int)((pScene->GetCamera()->GetHeight()) / scale.y);
+        y += (int)((camera->GetHeight()) / g_pApp->GetScale().y);
     }
 
     // HACK: Pistol and magic first frame has incorrect offset...
@@ -68,7 +75,16 @@ void SDL2HUDSceneNode::VRender(Scene* pScene)
         actorImage->GetHeight()
     };
 
-    SDL_Renderer* renderer = pScene->GetRenderer();
-    SDL_RenderCopyEx(renderer, actorImage->GetTexture(), NULL, &renderRect, 0, NULL,
-        hrc->IsMirrored() ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+    SDL_Rect source = { 0, 0, renderRect.w, renderRect.h };
+    if (partner)
+    {
+        // Keep only the gold multiplier plate, leaving the head to Scarlet.
+        if (lives) source.w = renderRect.w = 21;
+        renderRect.x = width - x - renderRect.w;
+    }
+    else if (m_LivesIcon && SelectedHero() == SoloHero::Scarlet)
+        source.w = renderRect.w = 21; // Keep only the original gold plate.
+    else if (m_SharedCounter && Coop().enabled) renderRect.x += SharedOffset(width);
+    SDL_RenderCopyEx(renderer, actorImage->GetTexture(), &source, &renderRect, 0, NULL,
+        hrc->IsMirrored() != partner ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
 }
