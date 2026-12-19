@@ -98,12 +98,19 @@ namespace
     const char* SFX_DYNAMITE = "/claw/sounds/dynathrw.wav";
     const char* SFX_EMPTY_PISTOL = "/claw/sounds/drygunshot1.wav";
     const char* SFX_EMPTY_MAGIC = "/claw/sounds/emptymagic.wav";
+    // WALK.ANI frames 4 and 9, LAND.ANI frame 1. A short drop plays a single
+    // footstep at volume 150 instead, as ClawControllableComponent does.
+    const char* SFX_LEFT_FOOT = "/claw/sounds/leftfoot1.wav";
+    const char* SFX_RIGHT_FOOT = "/claw/sounds/rightfoot1.wav";
+    const char* SFX_LAND = "/claw/sounds/land.wav";
+    const int SHORT_LANDING_VOLUME = 150;
 
     // Plays an effect from Scarlet's position, with the same distance
     // falloff as animation frame sounds.
-    void PlayEffect(const char* sound, const Point& at)
+    void PlayEffect(const char* sound, const Point& at, int volume = 100)
     {
         SoundInfo soundInfo(sound);
+        soundInfo.soundVolume = volume;
         soundInfo.setDistanceEffect = true;
         soundInfo.soundSourcePosition = at;
         IEventMgr::Get()->VTriggerEvent(IEventDataPtr(
@@ -615,6 +622,7 @@ void RauxControllableComponent::UpdateScarlet(uint32 msDiff)
     m_LastPoseState = m_State;
 
     if (m_State != RauxState_Standing) m_EdgeMs = 0;
+    if (m_State != RauxState_Walking) m_StepFrame = -1;
     // Match CLAW/ANIS/WALK.ANI: two five-frame steps, 80 ms per frame.
     // Keep the existing jump and combat frame IDs (8 through 15).
     static const int run[] = { 4, 5, 6, 7, 16, 17, 18, 19, 20, 21 };
@@ -622,7 +630,16 @@ void RauxControllableComponent::UpdateScarlet(uint32 msDiff)
     switch (m_State)
     {
         case RauxState_Standing: frame = StandingPose(msDiff); break;
-        case RauxState_Walking: frame = run[(m_PoseMs / 80) % 10]; break;
+        case RauxState_Walking:
+        {
+            const int step = (int)((m_PoseMs / 80) % 10);
+            frame = run[step];
+            // Feet touch down where WALK.ANI has its sounds: frames 4 and 9.
+            if (step != m_StepFrame && (step == 4 || step == 9))
+                PlayEffect(step == 4 ? SFX_LEFT_FOOT : SFX_RIGHT_FOOT, m_pPositionComponent->GetPosition());
+            m_StepFrame = step;
+            break;
+        }
         case RauxState_Jumping:
         {
             static const int rise[] = {54,55,56,8,57,56,57,8,57};
@@ -964,7 +981,12 @@ void RauxControllableComponent::VOnLandOnGround(float fromHeight)
     }
 
     if (!m_ScarletFrames.empty() && fromHeight > g_pApp->GetGlobalOptions()->clawMinFallHeight)
+    {
         m_LandingMs = 400;
+        PlayEffect(SFX_LAND, m_pPositionComponent->GetPosition());
+    }
+    else if (!m_ScarletFrames.empty())
+        PlayEffect(SFX_LEFT_FOOT, m_pPositionComponent->GetPosition(), SHORT_LANDING_VOLUME);
 
     // A swing started in the air carries on to its end on the ground.
     if (m_State == RauxState_Attacking)

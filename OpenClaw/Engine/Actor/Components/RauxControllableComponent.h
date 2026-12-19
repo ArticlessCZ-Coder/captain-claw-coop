@@ -107,6 +107,9 @@ private:
     std::vector<std::shared_ptr<class Image>> m_ScarletFrames;
     RauxState m_LastPoseState = RauxState_Standing;
     uint32 m_PoseMs = 0;
+    // Index into the walk cycle at the last update, -1 when not walking, so
+    // a footstep plays once as the cycle reaches a step frame.
+    int m_StepFrame = -1;
     uint32 m_PartnerId = INVALID_ACTOR_ID;
     // How long Scarlet has been outside the camera view; a bubble starts at
     // OFFSCREEN_BUBBLE_MS.

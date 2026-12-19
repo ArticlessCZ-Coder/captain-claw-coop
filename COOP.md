@@ -70,7 +70,7 @@ Poškození útoků na blízko (tabulka `GetMove` v `RauxControllableComponent.c
 S power-upem ohnivého, ledového nebo bleskového meče Scarlet vždy sekne a
 místo zásahu vystřelí projektil meče. S catnipem dává každý útok 100.
 
-### Zvuky útoků a střelby
+### Zvuky útoků, střelby, kroků a dopadu
 
 Claw má zvuky zapsané přímo ve snímcích svých animací (`CLAW/ANIS/*.ANI`).
 Scarlet kreslí vlastní snímky, takže je musí pouštět kód
@@ -88,6 +88,9 @@ jako Claw, se stejným ztišením podle vzdálenosti od kamery:
 | dynamit | `DYNATHRW` | hod |
 | pistole bez nábojů | `DRYGUNSHOT1` | místo výstřelu |
 | magie bez nábojů | `EMPTYMAGIC` | místo výstřelu |
+| chůze | `LEFTFOOT1`, `RIGHTFOOT1` | 5. a 10. snímek cyklu chůze (po 320 a 720 ms, pak každých 800 ms), jako `WALK.ANI` |
+| dopad z výšky nad `clawMinFallHeight` | `LAND` | dopad |
+| krátký dopad | `LEFTFOOT1` na hlasitost 150 | dopad, jako u Clawa |
 
 Dynamit bez nábojů je potichu, stejně jako u Clawa. Cesty jsou malými
 písmeny jako u animací. `ScarletVoice::IsClawLine` bere jako Clawovy
@@ -319,6 +322,8 @@ přiletí v bublině. V logu se objeví `bubble (off-screen)` a `bubble popped`.
   ne data hry. Jsou v `.gitignore` a zůstávají jen lokálně.
 
 ## Historie změn
+
+- **2026-12-19:** Scarlet má zvuky kroků a dopadu, stejné jako Claw.
 
 - **2026-12-19:** Scarlet má zvuky útoků a střelby (stejné soubory jako
   Claw). Gamepad ovládá menu: páčka a D-pad pohyb, A potvrzení, B zpět,
