@@ -69,6 +69,15 @@ struct CheckpointSave
         dynamiteCount = 0;
     }
 
+    // Optional fields keep the single-player save format unchanged.
+    int partnerHealth = -1;
+    int partnerWeapon = 0;
+    void SetPartner(int hp, int weapon)
+    {
+        partnerHealth = hp > 0 && hp <= 100 ? hp : 100;
+        partnerWeapon = weapon >= 0 && weapon < AmmoType_Max ? weapon : 0;
+    }
+
     TiXmlElement* ToXml()
     {
         TiXmlElement* pCheckpointXml = new TiXmlElement("Checkpoint");
@@ -80,6 +89,11 @@ struct CheckpointSave
         XML_ADD_TEXT_ELEMENT("MagicCount", ToStr(magicCount).c_str(), pCheckpointXml);
         XML_ADD_TEXT_ELEMENT("DynamiteCount", ToStr(dynamiteCount).c_str(), pCheckpointXml);
 
+        if (partnerHealth > 0)
+        {
+            XML_ADD_TEXT_ELEMENT("ScarletHealth", ToStr(partnerHealth).c_str(), pCheckpointXml);
+            XML_ADD_TEXT_ELEMENT("ScarletWeapon", ToStr(partnerWeapon).c_str(), pCheckpointXml);
+        }
         return pCheckpointXml;
     }
 
@@ -116,6 +130,11 @@ struct CheckpointSave
             dynamiteCount = ParseSaveValue(pElem->GetText());
         }
 
+        if (auto hp = pCheckpointXml->FirstChildElement("ScarletHealth"))
+        {
+            auto weapon = pCheckpointXml->FirstChildElement("ScarletWeapon");
+            SetPartner(ParseSaveValue(hp->GetText(), 100), weapon ? ParseSaveValue(weapon->GetText()) : 0);
+        }
         assert(checkpointIdx <= 2);
     }
 

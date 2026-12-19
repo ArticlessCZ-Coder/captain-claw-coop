@@ -57,26 +57,31 @@ public:
     virtual bool VOnDirectionChange(Direction direction) override;
     virtual void VOnStopMoving() override;
     virtual void VOnRun() override;
-    virtual void VOnClimb(bool bIsClimbingUp, bool bIsOnTopEdge) override { }
-    virtual void VOnStopClimbing() override { }
+    virtual void VOnClimb(bool up, bool top) override;
+    virtual void VOnStopClimbing() override { m_ClimbPaused = true; }
     virtual void OnAttack() override;
     virtual void OnFire(bool outOfAmmo = false) override { }
     virtual void OnFireEnded() override { }
-    virtual void OnDuck() override { }
-    virtual void OnStand() override { }
-    virtual void VOnAttachedToRope() override { }
-    virtual void VDetachFromRope() override { }
-    virtual bool VIsAttachedToRope() override { return false; }
+    virtual void OnDuck() override { m_Ducked = !m_ScarletFrames.empty(); }
+    virtual void OnStand() override { m_Ducked = false; }
+    bool CanDuckDuringAttack() const override
+    {
+        return m_State == RauxState_Attacking &&
+            (m_AttackAnim == "duckslash" || (m_AttackAnim == "ranged" && m_ShotLow));
+    }
+    virtual void VOnAttachedToRope() override;
+    virtual void VDetachFromRope() override;
+    virtual bool VIsAttachedToRope() override { return m_OnRope; }
 
     virtual bool CanMove() override;
     virtual bool IsActorFrozen() override { return false; }
-    virtual bool IsDucking() override { return false; }
+    virtual bool IsDucking() override { return m_Ducked; }
     virtual bool IsDying() override { return m_State == RauxState_Dying; }
     virtual bool InPhysicsCapableState() override
     {
         return m_State != RauxState_Dying && m_State != RauxState_TakingDamage;
     }
-    virtual bool IsClimbing() override { return false; }
+    virtual bool IsClimbing() override;
 
     // AnimationObserver API
     virtual void VOnAnimationFrameChanged(Animation* pAnimation, AnimationFrame* pLastFrame, AnimationFrame* pNewFrame) override;
@@ -97,6 +102,35 @@ private:
 
     void ClawDiedDelegate(IEventDataPtr pEvent);
     void ResetRound();
+
+    void UpdateScarlet(uint32 msDiff);
+    std::vector<std::shared_ptr<class Image>> m_ScarletFrames;
+    RauxState m_LastPoseState = RauxState_Standing;
+    uint32 m_PoseMs = 0;
+    uint32 m_PartnerId = INVALID_ACTOR_ID;
+    uint32 m_SeparatedMs = 0;
+    bool m_ShotLow = false;
+    bool m_ShotAir = false;
+    uint32 m_ChargeMs = 0;
+    int m_ShotFrame = 70;
+    void UpdateRanged(uint32 msDiff, bool pressed, bool held, bool cycle);
+    void UpdateCoop(uint32 msDiff);
+    void Rejoin(const Point& position, bool revive);
+    bool m_OnRope = false;
+    bool m_ClimbPaused = false;
+    bool m_ClimbUp = false;
+    bool m_ClimbTop = false;
+    uint32 m_TraversalMs = 0;
+    bool m_Ducked = false;
+    bool m_DownHeld = false;
+    uint32 m_LookMs = 0;
+    uint32 m_LandingMs = 0;
+    uint32 m_EdgeMs = 0;
+    int StandingPose(uint32 msDiff);
+    uint32 m_JumpCount = 0;
+    uint32 m_FlipMs = 0;
+    uint32 m_AttackMs = 0;
+    bool m_Flipping = false;
 
     RauxState m_State;
     Direction m_Direction;

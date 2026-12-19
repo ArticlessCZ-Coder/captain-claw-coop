@@ -12,6 +12,7 @@
 struct PvPState
 {
     bool bEnabled = false;
+    bool scarletPreview = false;
 
     // The level the arena is in, and the boss whose place player two takes.
     int arenaLevel = 2;

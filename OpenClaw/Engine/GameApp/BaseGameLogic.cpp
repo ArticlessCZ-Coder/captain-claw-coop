@@ -1,5 +1,6 @@
 #include "../Actor/ActorFactory.h"
 #include "PvP.h"
+#include "Coop.h"
 #include "../UserInterface/HumanView.h"
 #include "../Events/Events.h"
 #include "../Resource/Loaders/XmlLoader.h"
@@ -601,6 +602,25 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     }
 
     pEventMgr->VTriggerEvent(IEventDataPtr(new EventData_Teleport_Actor(clawId, m_CurrentSpawnPosition)));
+    if (Coop().enabled && Coop().scarlet != INVALID_ACTOR_ID)
+    {
+        Coop().claw = clawId;
+        if (pCheckpointSave->partnerHealth > 0)
+        {
+            auto partner = MakeStrongPtr(VGetActor(Coop().scarlet));
+            if (partner)
+            {
+                auto hp = MakeStrongPtr(partner->GetComponent<HealthComponent>());
+                if (hp) hp->SetCurrentHealth(pCheckpointSave->partnerHealth);
+                Coop().weapon = pCheckpointSave->partnerWeapon;
+            }
+        }
+        // Exact checkpoint coordinates are safe even on a narrow platform.
+        Coop().position = m_CurrentSpawnPosition;
+        pEventMgr->VTriggerEvent(IEventDataPtr(new EventData_Teleport_Actor(Coop().scarlet, Coop().position)));
+        Coop().ready = true;
+        LOG("[COOP] Level " + ToStr(m_pCurrentLevel->m_LeveNumber) + " at " + Coop().position.ToString());
+    }
 
     // Save possible pickup items
     for (auto &actorIter : m_ActorMap)
@@ -727,6 +747,7 @@ bool BaseGameLogic::VLoadScoreScreen(const char* xmlScoreScreenResource)
     // Level 11 is the last implemented level
     if (nextLevelNumber <= 11)
     {
+        if (Coop().enabled) nextLevelCheckpoint.SetPartner(Coop().health, Coop().weapon);
         m_pGameSaveMgr->AddCheckpointSave(nextLevelNumber, nextLevelCheckpoint);
 
         // If not in testing mode
@@ -735,7 +756,7 @@ bool BaseGameLogic::VLoadScoreScreen(const char* xmlScoreScreenResource)
             TiXmlDocument saveGamesDoc;
             saveGamesDoc.LinkEndChild(m_pGameSaveMgr->ToXml());
             std::string savesFilePath = g_pApp->GetGameConfig()->userDirectory + g_pApp->GetGameConfig()->savesFile;
-            saveGamesDoc.SaveFile(savesFilePath.c_str());
+            if (!saveGamesDoc.SaveFile(savesFilePath.c_str())) LOG_ERROR("Cannot save " + savesFilePath);
         }
     }
 
@@ -1122,6 +1143,22 @@ void BaseGameLogic::VChangeState(GameState newState)
         if (m_pCurrentLevel == nullptr)
         {
             m_pCurrentLevel = ClawLevelUtil::GetDebugLoadLevelData();
+            if (Coop().enabled && Coop().resume)
+            {
+                // Pick the furthest checkpoint in the implemented campaign.
+                for (int level = 11; level > 0; --level)
+                {
+                    if (!m_pGameSaveMgr->HasLevelSave(level)) continue;
+                    for (int flag = 2; flag >= 0; --flag)
+                    {
+                        if (!m_pGameSaveMgr->HasCheckpointSave(level, flag)) continue;
+                        m_pCurrentLevel.reset(new LevelData(level, false, flag));
+                        LOG("[COOP] Continue level " + ToStr(level) + " checkpoint " + ToStr(flag));
+                        level = 0;
+                        break;
+                    }
+                }
+            }
         }
 
         int levelNumber = m_pCurrentLevel->GetLevelNumber();

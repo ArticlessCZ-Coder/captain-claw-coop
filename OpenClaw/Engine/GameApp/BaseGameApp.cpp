@@ -1,5 +1,6 @@
 #include "../Resource/ResourceCache.h"
 #include "PvP.h"
+#include "Coop.h"
 #include "../Audio/Audio.h"
 #include "../Events/EventMgr.h"
 #include "../Events/EventMgrImpl.h"
@@ -127,13 +128,28 @@ bool BaseGameApp::Initialize(int argc, char** argv)
     // overrides whatever the menu settings in config.xml say.
     for (int argIdx = 1; argIdx < argc; argIdx++)
     {
-        if (std::string(argv[argIdx]) == "--pvp")
+        const std::string mode(argv[argIdx]);
+        if (mode == "--coop" || mode == "--coop-menu" || mode == "--coop-continue")
+        {
+            Coop().enabled = true;
+            Coop().resume = mode == "--coop-continue";
+            m_GameOptions.savesFile = "COOP-SAVES.XML";
+            m_DebugOptions.bSkipMenu = mode != "--coop-menu";
+            if (m_DebugOptions.bSkipMenu) m_DebugOptions.skipMenuToLevel = 1;
+            LOG("[COOP] Local campaign");
+            break;
+        }
+        const bool scarlet = std::string(argv[argIdx]) == "--pvp-scarlet";
+        if (scarlet || std::string(argv[argIdx]) == "--pvp")
         {
             PvPState& pvp = GetPvPState();
             pvp.bEnabled = true;
+            pvp.scarletPreview = scarlet;
+            if (scarlet) pvp.clawDistanceFromBoss = 125.0;
             m_DebugOptions.bSkipMenu = true;
             m_DebugOptions.skipMenuToLevel = pvp.arenaLevel;
             LOG("[PVP] PvP arena mode");
+            break;
         }
     }
 

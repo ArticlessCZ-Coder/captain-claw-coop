@@ -1,4 +1,5 @@
 #include "LocalAmbientSoundComponent.h"
+#include "../../GameApp/Coop.h"
 #include "../../GameApp/BaseGameApp.h"
 #include "../../GameApp/BaseGameLogic.h"
 #include "PositionComponent.h"
@@ -71,6 +72,8 @@ void LocalAmbientSoundComponent::VUpdate(uint32 msDiff)
 
 void LocalAmbientSoundComponent::VOnActorEnteredTrigger(Actor* pActorWhoEntered, FixtureType triggerType)
 {
+    // A shared sound channel follows the campaign leader only.
+    if (Coop().IsPartner(pActorWhoEntered->GetGUID())) return;
     m_ActorsInTriggerArea++;
     m_pActorInArea = pActorWhoEntered;
     assert(m_ActorsInTriggerArea == 1);
@@ -80,6 +83,7 @@ void LocalAmbientSoundComponent::VOnActorEnteredTrigger(Actor* pActorWhoEntered,
 
 void LocalAmbientSoundComponent::VOnActorLeftTrigger(Actor* pActorWhoLeft, FixtureType triggerType)
 {
+    if (Coop().IsPartner(pActorWhoLeft->GetGUID())) return;
     m_ActorsInTriggerArea--;
     m_pActorInArea = NULL;
     assert(m_ActorsInTriggerArea == 0);

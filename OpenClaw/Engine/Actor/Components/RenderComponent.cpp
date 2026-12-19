@@ -436,6 +436,7 @@ void ActorRenderComponent::UpdateCurrentImage() {
 }
 
 weak_ptr<Image> ActorRenderComponent::GetCurrentImage() {
+    if (m_PoseOverride) return m_PoseOverride;
     if (m_IsCachedImageExpired) {
         UpdateCurrentImage();
     }

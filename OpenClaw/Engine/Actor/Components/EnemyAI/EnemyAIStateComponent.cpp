@@ -8,6 +8,7 @@
 
 #include "../../../GameApp/BaseGameLogic.h"
 #include "../../../GameApp/BaseGameApp.h"
+#include "../../../GameApp/Coop.h"
 #include "../../../Physics/ClawPhysics.h"
 #include "../ControllableComponent.h"
 
@@ -743,7 +744,7 @@ bool PatrolEnemyAIStateComponent::TryChaseEnemy()
 
 void PatrolEnemyAIStateComponent::VOnActorEnteredTrigger(Actor* pActorWhoEntered, FixtureType triggerType)
 {
-    if (triggerType != FixtureType_Trigger_ChaseEnemyAreaSensor || pActorWhoEntered->GetName() != "Claw")
+    if (triggerType != FixtureType_Trigger_ChaseEnemyAreaSensor || (pActorWhoEntered->GetName() != "Claw" && !Coop().IsPartner(pActorWhoEntered->GetGUID())))
     {
         return;
     }
@@ -758,7 +759,7 @@ void PatrolEnemyAIStateComponent::VOnActorEnteredTrigger(Actor* pActorWhoEntered
 
 void PatrolEnemyAIStateComponent::VOnActorLeftTrigger(Actor* pActorWhoLeft, FixtureType triggerType)
 {
-    if (triggerType != FixtureType_Trigger_ChaseEnemyAreaSensor || pActorWhoLeft->GetName() != "Claw")
+    if (triggerType != FixtureType_Trigger_ChaseEnemyAreaSensor || (pActorWhoLeft->GetName() != "Claw" && !Coop().IsPartner(pActorWhoLeft->GetGUID())))
     {
         return; 
     }
@@ -1450,7 +1451,12 @@ bool DuckRangedAttackAIStateComponent::VCanEnter()
         return false;
     }
 
-    // TODO: This assumes that the only hostile actor can be Claw.
+    if (Coop().IsPartner(pClosestEnemy->GetGUID()))
+    {
+        auto controller = pClosestEnemy->GetPhysicsComponent()->GetController();
+        return controller && controller->IsDucking();
+    }
+    // Other hostile actors might not have a controller.
     shared_ptr<ClawControllableComponent> pClawComponent =
         MakeStrongPtr(pClosestEnemy->GetComponent<ClawControllableComponent>(ClawControllableComponent::g_Name));
     if (pClawComponent == nullptr)
@@ -2009,7 +2015,7 @@ void RollEnemyAIStateComponent::VOnStateLeave(BaseEnemyAIStateComponent* pNextSt
 
 void RollEnemyAIStateComponent::VOnActorEnteredTrigger(Actor* pActorWhoEntered, FixtureType triggerType)
 {
-    if (triggerType != FixtureType_Trigger_RollAreaSensor || pActorWhoEntered->GetName() != "Claw")
+    if (triggerType != FixtureType_Trigger_RollAreaSensor || (pActorWhoEntered->GetName() != "Claw" && !Coop().IsPartner(pActorWhoEntered->GetGUID())))
     {
         return;
     }
@@ -2020,7 +2026,7 @@ void RollEnemyAIStateComponent::VOnActorEnteredTrigger(Actor* pActorWhoEntered, 
 
 void RollEnemyAIStateComponent::VOnActorLeftTrigger(Actor* pActorWhoLeft, FixtureType triggerType)
 {
-    if (triggerType != FixtureType_Trigger_RollAreaSensor || pActorWhoLeft->GetName() != "Claw")
+    if (triggerType != FixtureType_Trigger_RollAreaSensor || (pActorWhoLeft->GetName() != "Claw" && !Coop().IsPartner(pActorWhoLeft->GetGUID())))
     {
         return;
     }

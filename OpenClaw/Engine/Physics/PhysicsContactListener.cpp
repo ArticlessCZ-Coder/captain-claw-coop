@@ -1,5 +1,6 @@
 #include <cstdint>
 #include "PhysicsContactListener.h"
+#include "../GameApp/Coop.h"
 #include "ClawPhysics.h"
 #include "../SharedDefines.h"
 #include "../Actor/Actor.h"
@@ -371,7 +372,7 @@ void PhysicsContactListener::BeginContact(b2Contact* pContact)
                     // them touched a crumbling peg.
                     Actor* pOtherActor = static_cast<Actor*>(pFixtureB->GetBody()->GetUserData());
                     bool bIsClaw = pOtherActor &&
-                        (MakeStrongPtr(pOtherActor->GetComponent<ClawControllableComponent>()) != nullptr);
+                        (Coop().IsPartner(pOtherActor->GetGUID()) || MakeStrongPtr(pOtherActor->GetComponent<ClawControllableComponent>()) != nullptr);
 
                     shared_ptr<CrumblingPegAIComponent> pCrumblingPegComponent =
                         MakeStrongPtr(pActor->GetComponent<CrumblingPegAIComponent>(CrumblingPegAIComponent::g_Name));

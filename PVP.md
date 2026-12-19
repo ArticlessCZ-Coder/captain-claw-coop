@@ -17,7 +17,7 @@ První krok k co-opu: dva hráči u jednoho počítače v aréně bosse z levelu
 | Útok | levý Ctrl | X (sek), Y (bodnutí, silnější) |
 | Blok | — | B nebo RB (držet), s dolů nízký blok |
 
-Claw má jen meč: střelba je v PvP vypnutá a munice vynulovaná.
+Claw útočí levým Ctrl. Na zemi bez magického meče vybírá náhodně sek (60 %), kop (20 %) nebo zvedák (20 %). Ve skoku a v podřepu má vlastní sek. Střelba levým Altem je v PvP vypnutá a munice vynulovaná.
 
 ## Pravidla
 
@@ -36,3 +36,23 @@ Claw má jen meč: střelba je v PvP vypnutá a munice vynulovaná.
 ## Ladění
 
 - `Build_Release/log.txt` obsahuje všechny logy. Při pádu hry je v něm i zásobník volání s funkcemi a řádky (`CrashHandler.cpp`, potřebuje `openclaw-coop.pdb`).
+
+## Scarlet (druhý hráč)
+
+Spusť `Build_Release/pvp-scarlet.bat` nebo `openclaw-coop.exe --pvp-scarlet`.
+Obrázky se načítají z `Build_Release/scarlet-frames/`. Při chybě načtení nastoupí Le Rauxe.
+
+Scarlet útočí tlačítkem **X**. Na zemi hra při každém novém útoku náhodně vybere jeden pohyb. Při držení směru dolů má přednost nízký sek.
+
+| Útok | Pravděpodobnost | Zranění |
+|---|---:|---:|
+| Sek šavlí | 40 % | 10 HP |
+| Bodnutí | 25 % | 15 HP |
+| Rychlý úder pěstí | 15 % | 8 HP |
+| Kop s otočkou | 20 % | 14 HP |
+
+↓ drží podřep, ↓ + X provede nízký sek za 5 HP. X ve vzduchu vždy provede sek za 20 HP. Podržení ↑ v klidu spustí pohled nahoru. Na žebříku ↑ a ↓ určují směr. A slouží ke skoku a puštění lana. B nebo RB blokuje, v kombinaci s ↓ nízko. Y je v PvP u Scarlet neaktivní. V co-opu má mít Scarlet stejné speciální útoky jako Claw.
+
+Každý čtvrtý skok má animaci salta vzad (8 kreslených póz, 24 fází po 15 ms). Dráha skoku se nemění. Útok nebo zásah salto přeruší.
+
+[Přehled časování](SCARLET_ANIMACE.md) · [Přehrávač animací](Build_Release/scarlet-animations.html)

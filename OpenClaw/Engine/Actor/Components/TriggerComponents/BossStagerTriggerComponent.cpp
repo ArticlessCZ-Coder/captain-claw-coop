@@ -4,6 +4,7 @@
 #include "../PositionComponent.h"
 
 #include "../../../GameApp/BaseGameApp.h"
+#include "../../../GameApp/Coop.h"
 #include "../../../GameApp/BaseGameLogic.h"
 #include "../../../UserInterface/HumanView.h"
 #include "../../../Audio/Audio.h"
@@ -224,18 +225,26 @@ void BossStagerTriggerComponent::VUpdate(uint32 msDiff)
     
     if (m_State == BossStagerState_Done)
     {
+        Coop().bossIntro = false;
         IEventMgr::Get()->VTriggerEvent(IEventDataPtr(new EventData_Boss_Fight_Started(m_ActorWhoEnteredId, INVALID_ACTOR_ID)));
     }
 }
 
 void BossStagerTriggerComponent::VOnActorEnteredTrigger(Actor* pActorWhoPickedThis, FixtureType triggerType)
 {
+    // The existing cinematic drives Claw and changes his controller.
+    if (Coop().IsPartner(pActorWhoPickedThis->GetGUID())) return;
     // Boss staging already commenced
     if (m_bActivated)
     {
         return;
     }
     
+    if (Coop().enabled)
+    {
+        Coop().bossIntro = true;
+        Coop().regroup = true;
+    }
     g_pApp->GetAudio()->StopAllSounds();
 
     shared_ptr<ClawControllableComponent> pClaw =
@@ -249,6 +258,7 @@ void BossStagerTriggerComponent::VOnActorEnteredTrigger(Actor* pActorWhoPickedTh
     // We already died to the boss at least once
     if (m_State == BossStagerState_Done)
     {
+        Coop().bossIntro = false;
         IEventMgr::Get()->VTriggerEvent(IEventDataPtr(new EventData_Boss_Fight_Started(m_ActorWhoEnteredId, INVALID_ACTOR_ID)));
     }
 

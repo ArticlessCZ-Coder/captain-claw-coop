@@ -224,12 +224,11 @@ void RopeComponent::VOnAnimationFrameChanged(Animation* pAnimation, AnimationFra
 
     if (m_pAttachedActor != NULL)
     {
-        shared_ptr<ClawControllableComponent> pClawComponent =
-            MakeStrongPtr(m_pAttachedActor->GetComponent<ClawControllableComponent>());
-        assert(pClawComponent != nullptr);
+        auto controller = m_pAttachedActor->GetPhysicsComponent()->GetController();
+        assert(controller != nullptr);
 
         // Check he actor detached himself
-        if (!pClawComponent->VIsAttachedToRope())
+        if (!controller->VIsAttachedToRope())
         {
             DetachActor();
             return;
@@ -259,11 +258,10 @@ void RopeComponent::VOnActorEnteredTrigger(Actor* pActorWhoEntered, FixtureType 
     }
     m_TimeStanceAttach = 0;
 
-    shared_ptr<ClawControllableComponent> pClawComponent =
-        MakeStrongPtr(pActorWhoEntered->GetComponent<ClawControllableComponent>());
-    assert(pClawComponent != nullptr);
+    auto controller = pActorWhoEntered->GetPhysicsComponent()->GetController();
+    assert(controller != nullptr);
 
-    if (pClawComponent->IsHoldingRope())
+    if (m_pAttachedActor || controller->VIsAttachedToRope())
     {
         return;
     }
@@ -280,7 +278,7 @@ void RopeComponent::VOnActorEnteredTrigger(Actor* pActorWhoEntered, FixtureType 
     assert(m_pAttachedActor == NULL);
     m_pAttachedActor = pActorWhoEntered;
 
-    pClawComponent->VOnAttachedToRope();
+    controller->VOnAttachedToRope();
 
     UpdateAttachedActorPosition(m_pRopeEndTriggerActor->GetPositionComponent()->GetPosition());
 }
@@ -288,18 +286,17 @@ void RopeComponent::VOnActorEnteredTrigger(Actor* pActorWhoEntered, FixtureType 
 void RopeComponent::VOnActorLeftTrigger(Actor* pActorWhoLeft, FixtureType triggerType)
 {
     // Claw has to detach himself on his own so it is very probably that this will be NULL
-    if (m_pAttachedActor == NULL)
+    if (m_pAttachedActor != pActorWhoLeft)
     {
         return;
     }
 
     m_pAttachedActor = NULL;
 
-    shared_ptr<ClawControllableComponent> pClawComponent =
-        MakeStrongPtr(pActorWhoLeft->GetComponent<ClawControllableComponent>());
-    assert(pClawComponent != nullptr);
+    auto controller = pActorWhoLeft->GetPhysicsComponent()->GetController();
+    assert(controller != nullptr);
 
-    pClawComponent->VDetachFromRope();
+    controller->VDetachFromRope();
 }
 
 void RopeComponent::UpdateAttachedActorPosition(const Point& newPosition)

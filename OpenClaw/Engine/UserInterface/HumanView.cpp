@@ -1,5 +1,7 @@
 #include "HumanView.h"
+#include <SDL2/SDL2_gfxPrimitives.h>
 #include "../GameApp/BaseGameApp.h"
+#include "../GameApp/Coop.h"
 #include "../GameApp/BaseGameLogic.h"
 #include "../Events/EventMgr.h"
 #include "../Events/Events.h"
@@ -99,6 +101,25 @@ void HumanView::VOnRender(uint32 msDiff)
 
         g_pApp->GetGameLogic()->VRenderDiagnostics(renderer, m_pCamera);
 
+        const auto& team = Coop();
+        if (team.ready && g_pApp->GetGameLogic()->GetGameState() == GameState_IngameRunning)
+        {
+            // Keep the boss meter free. Anchor this in logical render coordinates.
+            const int x = 12, y = 40;
+            boxRGBA(renderer, x, y, x + 136, y + 26, 13, 18, 30, 222);
+            const std::string label = team.health <= 0 ?
+                "P2  " + std::to_string((team.reviveMs + 999) / 1000) + "s" :
+                "SCARLET  " + std::to_string(team.health);
+            stringRGBA(renderer, x+5, y+5, label.c_str(), 249, 218, 166, 255);
+            if (!team.connected) stringRGBA(renderer, x+105, y+5, "PAD", 255, 133, 87, 255);
+            static const char* weapons[] = { "PISTOL", "MAGIC", "DYNAMITE" };
+            const std::string ammo = std::string(weapons[team.weapon]) + " " + std::to_string(team.ammo);
+            boxRGBA(renderer, x, y+26, x+136, y+41, 13, 18, 30, 222);
+            stringRGBA(renderer, x+5, y+29, team.charging ? "THROW..." : ammo.c_str(), 140, 226, 218, 255);
+            boxRGBA(renderer, x+5, y+17, x+130, y+21, 70, 56, 61, 255);
+            if (team.health > 0)
+                boxRGBA(renderer, x+5, y+17, x+5+team.health*125/100, y+21, 40, 206, 177, 255);
+        }
         m_pConsole->OnRender(renderer);
 
         if (!m_bPostponeRenderPresent)
@@ -469,7 +490,7 @@ void HumanView::AmmoUpdatedDelegate(IEventDataPtr pEventData)
         { 
             m_pHUD->UpdateAmmo(pCastEventData->GetAmmoCount());
         }
-        else if (pCastEventData->GetAmmoType() <= AmmoType_None || pCastEventData->GetAmmoType() >= AmmoType_Max)
+        else if ((int)pCastEventData->GetAmmoType() < 0 || pCastEventData->GetAmmoType() >= AmmoType_Max)
         {
             LOG_ERROR("Unknown ammo type: " + ToStr(pCastEventData->GetAmmoType()));
         }

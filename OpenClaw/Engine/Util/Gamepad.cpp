@@ -125,6 +125,10 @@ GamepadState Gamepad::Read(int padIndex)
     state.bBlock = SDL_GameControllerGetButton(pPad, SDL_CONTROLLER_BUTTON_B) != 0 ||
         SDL_GameControllerGetButton(pPad, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) != 0;
 
+    state.bNextWeapon = SDL_GameControllerGetButton(pPad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER) != 0;
+    state.bNextWeaponPressed = state.bNextWeapon && !slot.last.bNextWeapon;
+    state.bRegroup = SDL_GameControllerGetButton(pPad, SDL_CONTROLLER_BUTTON_BACK) != 0;
+    state.bRegroupPressed = state.bRegroup && !slot.last.bRegroup;
     state.bJumpPressed = state.bJump && !slot.last.bJump;
     state.bAttackPressed = state.bAttack && !slot.last.bAttack;
     state.bStabPressed = state.bStab && !slot.last.bStab;

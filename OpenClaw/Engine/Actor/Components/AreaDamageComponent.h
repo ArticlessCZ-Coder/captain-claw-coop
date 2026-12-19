@@ -10,6 +10,8 @@ class AreaDamageComponent : public PickupComponent
 {
 public:
     AreaDamageComponent();
+    // Inherits pickup dispatch but hits the actual target, never the party leader.
+    bool ApplyToCollector() const override { return true; }
 
     static const char* g_Name;
     virtual const char* VGetName() const { return g_Name; }

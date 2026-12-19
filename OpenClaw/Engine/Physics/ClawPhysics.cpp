@@ -609,7 +609,7 @@ void ClawPhysics::VAddDynamicActor(WeakActorPtr pActor)
     // two solid bodies would shove, and one could stand on the other's head.
     if (bIsSecondPlayer)
     {
-        fixtureDef.filter.maskBits = ~(uint32)CollisionFlag_Controller;
+        fixtureDef.filter.maskBits = ~(uint32)(CollisionFlag_Controller | CollisionFlag_InvisibleController);
     }
     pBody->CreateFixture(&fixtureDef);
 
@@ -1471,7 +1471,11 @@ void ClawPhysics::VScaleActor(uint32_t actorId, double scale)
                 }
                 
                 auto a = fixture->GetFilterData();
-                a.maskBits = 0xFFFFFFFF;
+                // Standing up must retain the second player's collision exclusions.
+                Actor* actor = static_cast<Actor*>(pBody->GetUserData());
+                a.maskBits = actor && actor->GetName() == "PlayerRaux"
+                    ? ~(uint32)(CollisionFlag_Controller | CollisionFlag_InvisibleController)
+                    : 0xFFFFFFFF;
                 fixture->SetFilterData(a);
 
                 fixture = fixture->GetNext();

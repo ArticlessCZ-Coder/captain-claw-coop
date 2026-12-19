@@ -1,12 +1,17 @@
 #include "RauxControllableComponent.h"
 #include "PhysicsComponent.h"
 #include "RenderComponent.h"
+#include "../../Graphics2D/Image.h"
+#include <SDL2/SDL_image.h>
 #include "PositionComponent.h"
+#include "ControllerComponents/AmmoComponent.h"
+#include "ControllerComponents/PowerupComponent.h"
 #include "../ActorTemplates.h"
 #include "../../Events/Events.h"
 #include "../../GameApp/BaseGameApp.h"
 #include "../../GameApp/BaseGameLogic.h"
 #include "../../GameApp/PvP.h"
+#include "../../GameApp/Coop.h"
 #include "../../Util/Gamepad.h"
 
 const char* RauxControllableComponent::g_Name = "RauxControllableComponent";
@@ -21,6 +26,44 @@ namespace
     // reach and 10 damage. The stab trades speed for force.
     const int STRIKE_DAMAGE = 10;
     const int STAB_DAMAGE = 15;
+
+    // End times (ms) and sprite indices. Nonuniform durations follow CLAW/ANIS.
+    struct Pose { uint32 end; int image; };
+    template<size_t N>
+    int PoseAt(const Pose (&poses)[N], uint32 time)
+    {
+        for (const auto& pose : poses)
+            if (time < pose.end) return pose.image;
+        return poses[N - 1].image;
+    }
+    const Pose thrustFrames[] = {{50,38},{100,12},{275,13},{325,40},{375,38}};
+    const Pose slashFrames[] = {{25,38},{50,39},{75,40},{200,41},{235,28},{260,29},{285,38}};
+    const Pose duckFrames[] = {{50,43},{100,44},{300,44},{325,45},{365,42}};
+    const Pose airFrames[] = {{50,46},{175,47},{250,48},{325,49}};
+    const Pose kickFrames[] = {{25,22},{50,23},{75,24},{125,24},{175,25},{225,22}};
+    const Pose punchFrames[] = {{35,26},{60,27},{210,27},{275,26}};
+    const Pose fallFrames[] = {{65,58},{145,59},{225,60},{305,61}};
+    struct ScarletMove
+    {
+        uint32 hitMs, endMs;
+        int damage, width, offsetX, offsetY;
+    };
+    const ScarletMove* GetMove(const std::string& name)
+    {
+        static const ScarletMove thrust = { 100, 375, STAB_DAMAGE, 130, 45, 0 };
+        if (name == "thrust") return &thrust;
+        static const ScarletMove punch = { 35, 275, 8, 52, 23, -5 };
+        static const ScarletMove kick = { 50, 225, 14, 72, 30, -10 };
+        static const ScarletMove slash = { 75, 285, 10, 78, 29, 6 };
+        static const ScarletMove low = { 50, 365, 5, 85, 32, 35 };
+        static const ScarletMove air = { 50, 325, 20, 85, 32, 10 };
+        if (name == "duckslash") return &low;
+        if (name == "airslash") return &air;
+        if (name == "punch") return &punch;
+        if (name == "kick") return &kick;
+        if (name == "slash") return &slash;
+        return nullptr;
+    }
     const int ATTACK_AREA_WIDTH = 130;
     const int ATTACK_AREA_HEIGHT = 50;
     const int ATTACK_AREA_OFFSET_X = 45;
@@ -55,6 +98,7 @@ RauxControllableComponent::RauxControllableComponent()
 
 RauxControllableComponent::~RauxControllableComponent()
 {
+    if (Coop().IsPartner(m_PartnerId)) Coop().ResetLevel();
     IEventMgr::Get()->VRemoveListener(MakeDelegate(this, &RauxControllableComponent::ClawDiedDelegate), EventData_Claw_Died::sk_EventType);
 }
 
@@ -80,8 +124,30 @@ void RauxControllableComponent::VPostInit()
 
     m_pAnimationComponent->SetAnimation("idle");
 
+    if (Coop().enabled) Coop().scarlet = m_PartnerId = m_pOwner->GetGUID();
+    if (Coop().enabled || GetPvPState().scarletPreview)
+    {
+        const int spriteCount = Coop().enabled ? 99 : 94; // dynamite uses frames 94-98
+        for (int i = 0; i < spriteCount; ++i)
+        {
+            std::string path = "scarlet-frames/" + std::to_string(i) + ".png";
+            SDL_Texture* texture = IMG_LoadTexture(g_pApp->GetRenderer(), path.c_str());
+            if (!texture)
+            {
+                LOG_WARNING("Using Le Rauxe, failed to load " + path + ": " + IMG_GetError());
+                m_ScarletFrames.clear();
+                break;
+            }
+            auto pose = std::make_shared<Image>(texture);
+            // 160x128 frames, pivot (80,124), painted floor 60 px below body center.
+            pose->SetOffset(0, 0);
+            m_ScarletFrames.push_back(pose);
+        }
+        UpdateScarlet(0);
+    }
+
     // He starts on the right of the arena, so facing Claw means facing left.
-    // The boss sprites are drawn facing left: mirrored means facing right.
+    // Both sets of sprites face left: mirrored means facing right.
     VOnDirectionChange(Direction_Left);
 }
 
@@ -89,7 +155,23 @@ void RauxControllableComponent::VPostPostInit()
 {
     // Claw's sword only hits what sits in the enemy collision layer, and this
     // body is in the player one (it has to be, to run on the player physics).
-    // A sensor in the enemy layer is what lets Claw hurt him.
+    // A separate enemy-layer sensor below lets Claw hurt either character.
+    if (!m_ScarletFrames.empty())
+    {
+        m_pPhysicsComponent->EnableClimbing();
+        ActorFixtureDef rope;
+        rope.collisionShape = "Rectangle";
+        rope.fixtureType = FixtureType_RopeSensor;
+        rope.size = Point(25, 25);
+        rope.collisionMask = CollisionFlag_Rope;
+        rope.collisionFlag = CollisionFlag_RopeSensor;
+        rope.isSensor = true;
+        g_pApp->GetGameLogic()->VGetGamePhysics()->VAddActorFixtureToBody(m_pOwner->GetGUID(), &rope);
+    }
+
+    // In the campaign she only has the player fixtures. Friendly swords
+    // and shots use CollisionFlag_ClawAttack and must never see a PvP sensor.
+    if (Coop().enabled) return;
     ActorFixtureDef hurtBox;
     hurtBox.collisionShape = "Rectangle";
     hurtBox.fixtureType = FixtureType_EnemyAI;
@@ -107,16 +189,104 @@ void RauxControllableComponent::VPostPostInit()
 // Input
 //---------------------------------------------------------------------------------------------------------------------
 
+void RauxControllableComponent::Rejoin(const Point& position, bool revive)
+{
+    VDetachFromRope();
+    m_State = RauxState_Standing;
+    m_Ducked = m_DownHeld = m_Flipping = false;
+    m_SeparatedMs = m_LookMs = m_LandingMs = 0;
+    m_pPhysicsComponent->SetCurrentSpeed(Point(0, 0));
+    m_pPhysicsComponent->SetVelocity(Point(0, 0));
+    m_pPhysicsComponent->RestoreGravityScale();
+    m_pAnimationComponent->SetAnimation("idle");
+    if (revive) m_pHealthComponent->SetMaxHealth();
+    if (revive)
+    {
+        m_pHealthComponent->SetInvulnerable(true);
+        m_InvulnerableMs = 1200;
+    }
+    IEventMgr::Get()->VTriggerEvent(IEventDataPtr(
+        new EventData_Teleport_Actor(m_pOwner->GetGUID(), position)));
+    Coop().regroup = false;
+    Coop().position = position;
+    SendHealthToHud();
+    LOG(std::string("[COOP] Scarlet ") + (revive ? "revived" : "regrouped") + " at " + Coop().position.ToString());
+}
+
+void RauxControllableComponent::UpdateCoop(uint32 msDiff)
+{
+    auto& team = Coop();
+    if (!team.ready) return;
+    if (m_InvulnerableMs > 0 || m_State == RauxState_Dying) m_pHealthComponent->SetInvulnerable(true);
+    team.position = m_pPositionComponent->GetPosition();
+    if (team.reviveMs > 0)
+    {
+        team.reviveMs -= (int)msDiff;
+        if (team.reviveMs < 0) team.reviveMs = 0;
+    }
+    auto claw = g_pApp->GetGameLogic()->GetClawActor();
+    if (!claw) return;
+    auto hp = MakeStrongPtr(claw->GetComponent<HealthComponent>());
+    if (!hp || hp->GetHealth() <= 0) return;
+    const Point target = claw->GetPositionComponent()->GetPosition();
+    if (team.initialSpawn && claw->GetPhysicsComponent()->IsOnGround())
+    {
+        team.initialSpawn = false;
+        team.regroup = true;
+    }
+    const Point delta = team.position - target;
+    const Point screen = g_pApp->GetWindowSizeScaled();
+    // Only regroup on solid footing, never onto the middle of a jump.
+    if (fabs(delta.x) > screen.x * 0.78 || fabs(delta.y) > screen.y * 0.72)
+        m_SeparatedMs += msDiff;
+    else m_SeparatedMs = 0;
+    const bool dead = m_State == RauxState_Dying;
+    if (team.reviveMs == 0 && (dead || team.regroup || m_SeparatedMs >= 500) &&
+        claw->GetPhysicsComponent()->IsOnGround())
+    {
+        // Prefer a neighbour on the same platform. Fall back to the exact
+        // leader position on a narrow lip instead of guessing across a gap.
+        Point spawn = target;
+        auto physics = g_pApp->GetGameLogic()->VGetGamePhysics();
+        const uint32 mask = CollisionFlag_Solid | CollisionFlag_Ground | CollisionFlag_All;
+        for (int offset : {-68, 68, -48, 48, -96, 96})
+        {
+            const int side = offset < 0 ? -1 : 1;
+            Point candidate(target.x + offset, target.y);
+            if (physics->VRayCast(target, candidate + Point(20 * side, 0), mask).foundIntersection)
+                continue;
+            bool safe = true;
+            for (int x : {-16, 0, 16})
+            {
+                auto floor = physics->VRayCast(candidate + Point(x, -44), candidate + Point(x, 76), mask);
+                if (!floor.foundIntersection || floor.deltaY < 91 || floor.deltaY > 115) safe = false;
+            }
+            if (safe) { spawn = candidate; break; }
+        }
+        Rejoin(spawn, dead);
+        VOnDirectionChange(spawn.x <= target.x ? Direction_Right : Direction_Left);
+    }
+}
+
 void RauxControllableComponent::VUpdate(uint32 msDiff)
 {
+    if (m_State == RauxState_TakingDamage && !m_ScarletFrames.empty() &&
+        m_LastPoseState == RauxState_TakingDamage && m_PoseMs >= 350)
+        ReturnToPhysicsState();
     if (m_InvulnerableMs > 0)
     {
         m_InvulnerableMs -= msDiff;
         if (m_InvulnerableMs <= 0)
         {
             m_InvulnerableMs = 0;
-            m_pHealthComponent->SetInvulnerable(false);
+            m_pHealthComponent->SetInvulnerable(Coop().enabled && Coop().powerup == PowerupType_Invulnerability);
         }
+    }
+
+    if (Coop().enabled)
+    {
+        if (m_State != RauxState_Attacking) Coop().charging = false;
+        UpdateCoop(msDiff);
     }
 
     if (m_RoundResetMs > 0)
@@ -129,12 +299,237 @@ void RauxControllableComponent::VUpdate(uint32 msDiff)
         }
     }
 
+    if (m_State == RauxState_Attacking)
+    {
+        if (const ScarletMove* move = GetMove(m_AttackAnim))
+        {
+            m_AttackMs += msDiff;
+            if (!m_bAttackHitDone && m_AttackMs >= move->hitMs) SpawnAttackDamage();
+            if (m_AttackMs >= move->endMs) ReturnToPhysicsState();
+        }
+    }
     ReadInput(msDiff);
+    UpdateScarlet(msDiff);
+}
+
+int RauxControllableComponent::StandingPose(uint32 msDiff)
+{
+    if (m_DownHeld || m_Ducked) return 42;
+    const auto* options = g_pApp->GetGlobalOptions();
+    const uint32 lookDelay = options->startLookUpOrDownTime;
+    if (m_LookMs > lookDelay) return m_LookMs < lookDelay + 100 ? 50 : 51;
+
+    double left, right;
+    const double width = m_pPhysicsComponent->GetBodyWidth();
+    if (width > 0 && m_pPhysicsComponent->IsOnGround() &&
+        m_pPhysicsComponent->GetGroundExtent(left, right))
+    {
+        const double x = m_pPositionComponent->GetX();
+        const double l = x - width / 2, r = x + width / 2;
+        const double support = (r < right ? r : right) - (l > left ? l : left);
+        if (support < width * (m_EdgeMs ? 0.75 : 0.55))
+        {
+            static const int edge[] = {62,63,64,65,64,63,62,63};
+            m_EdgeMs += msDiff;
+            return edge[(m_EdgeMs / 65) % 8];
+        }
+    }
+    m_EdgeMs = 0;
+    static const int stand[] = {0,1,2,3,3,2,1,0};
+    static const Pose idle[] = {{500,0},{700,66},{1700,67},{1900,66},{1900,1},{1900,2},{2900,68},{3250,66},{3550,67},{3800,68},{4070,69},{4270,67},{4520,66},{4670,67},{4870,68},{5020,69},{5220,68},{5370,67},{5570,66},{5720,67},{7520,69},{7620,68},{7820,67},{7920,66},{8420,0}};
+    const uint32 wait = options->idleSoundQuoteIntervalMs;
+    const uint32 elapsed = m_PoseMs % (wait + idle[sizeof(idle) / sizeof(idle[0]) - 1].end);
+    return elapsed < wait ? stand[(elapsed / 110) % 8] : PoseAt(idle, elapsed - wait);
+}
+
+void RauxControllableComponent::UpdateScarlet(uint32 msDiff)
+{
+    if (m_ScarletFrames.empty()) return;
+    m_PoseMs = (m_State == m_LastPoseState) ? m_PoseMs + msDiff : 0;
+    m_LastPoseState = m_State;
+
+    if (m_State != RauxState_Standing) m_EdgeMs = 0;
+    // Match CLAW/ANIS/WALK.ANI: two five-frame steps, 80 ms per frame.
+    // Keep the existing jump and combat frame IDs (8 through 15).
+    static const int run[] = { 4, 5, 6, 7, 16, 17, 18, 19, 20, 21 };
+    int frame = 0;
+    switch (m_State)
+    {
+        case RauxState_Standing: frame = StandingPose(msDiff); break;
+        case RauxState_Walking: frame = run[(m_PoseMs / 80) % 10]; break;
+        case RauxState_Jumping:
+        {
+            static const int rise[] = {54,55,56,8,57,56,57,8,57};
+            frame = m_PoseMs < 495 ? rise[m_PoseMs / 55] : ((m_PoseMs - 495) / 80 % 2 ? 57 : 56);
+            break;
+        }
+        case RauxState_Falling:
+            frame = m_pPhysicsComponent->GetFallHeight() > g_pApp->GetGlobalOptions()->clawMinFallHeight
+                ? 57 : PoseAt(fallFrames, m_PoseMs);
+            break;
+        case RauxState_Blocking:
+            frame = m_pAnimationComponent->GetCurrentAnimationName() == "blocklow" ? 11 : 10;
+            break;
+        case RauxState_Attacking:
+            if (m_AttackAnim == "ranged") frame = m_ShotFrame;
+            else if (m_AttackAnim == "kick") frame = PoseAt(kickFrames, m_AttackMs);
+            else if (m_AttackAnim == "punch") frame = PoseAt(punchFrames, m_AttackMs);
+            else if (m_AttackAnim == "thrust") frame = PoseAt(thrustFrames, m_AttackMs);
+            else if (m_AttackAnim == "slash") frame = PoseAt(slashFrames, m_AttackMs);
+            else if (m_AttackAnim == "duckslash") frame = PoseAt(duckFrames, m_AttackMs);
+            else if (m_AttackAnim == "airslash") frame = PoseAt(airFrames, m_AttackMs);
+            else frame = m_bAttackHitDone ? 13 : 12;
+            break;
+        case RauxState_TakingDamage: frame = m_PoseMs < 150 ? 14 : 53; break;
+        case RauxState_Dying: frame = m_PoseMs < 140 ? 14 : 15; break;
+    }
+    if (m_LandingMs && m_State == RauxState_Standing && !m_DownHeld)
+    {
+        frame = m_LandingMs > 300 ? 52 : 53;
+        m_LandingMs = msDiff >= m_LandingMs ? 0 : m_LandingMs - msDiff;
+    }
+    else m_LandingMs = 0;
+    // Keep spinning across the apex. Attacks and hits interrupt the flip.
+    if (m_State != RauxState_Jumping && m_State != RauxState_Falling) m_Flipping = false;
+    int angle = 0;
+    if (m_Flipping)
+    {
+        // The last drawing is already upright. Space the tucked poses
+        // through the turn and ease into the landing over the final steps.
+        static const int keyAngles[] = { 0, 45, 90, 135, 180, 225, 270, 360 };
+        static const int phases[] = {
+              0,  15,  30,  45,  60,  75,  90, 105,
+            120, 135, 150, 165, 180, 195, 210, 225,
+            240, 255, 270, 290, 310, 330, 348, 360
+        };
+        const int target = phases[m_FlipMs / 15];
+        int key = 0;
+        while (key < 7 && target > (keyAngles[key] + keyAngles[key + 1]) / 2) ++key;
+        frame = 30 + key;
+        angle = target - keyAngles[key];
+        m_FlipMs += msDiff;
+        if (m_FlipMs >= sizeof(phases) / sizeof(phases[0]) * 15) m_Flipping = false;
+    }
+    if (m_OnRope || IsClimbing())
+    {
+        static const int climb[] = {86,86,87,87,88,88,88,88,87,87,86,86};
+        static const int top[] = {86,87,88,89,89,53,0};
+        if (m_OnRope) frame = 90 + (m_TraversalMs / 75) % 4;
+        else if (m_ClimbTop)
+        {
+            const int step = m_TraversalMs < 385 ? m_TraversalMs / 55 : 6;
+            frame = top[m_ClimbUp ? step : 6 - step];
+        }
+        else
+        {
+            const int step = (m_TraversalMs / 35) % 12;
+            frame = climb[m_ClimbUp ? step : (step + 6) % 12];
+        }
+        if (m_OnRope || !m_ClimbPaused) m_TraversalMs += msDiff;
+        m_Flipping = false;
+        angle = 0;
+    }
+    else m_TraversalMs = 0;
+    if ((size_t)frame >= m_ScarletFrames.size())
+    {
+        LOG_ERROR("Missing Scarlet pose " + ToStr(frame));
+        frame = 0;
+    }
+    m_pRenderComponent->SetPoseOverride(m_ScarletFrames[frame], angle);
+}
+
+// The ammo pool lives on Claw so checkpoints and the existing pickup logic
+// stay authoritative. Never change his selected weapon when Scarlet fires.
+void RauxControllableComponent::UpdateRanged(uint32 msDiff, bool pressed, bool held, bool cycle)
+{
+    auto leader = g_pApp->GetGameLogic()->GetClawActor();
+    if (!leader) return;
+    auto ammo = MakeStrongPtr(leader->GetComponent<AmmoComponent>());
+    if (!ammo) return;
+    auto& team = Coop();
+    if (cycle && m_State != RauxState_Attacking)
+        team.weapon = (team.weapon + 1) % AmmoType_Max;
+    const auto type = static_cast<AmmoType>(team.weapon);
+    team.ammo = ammo->GetRemainingAmmo(type);
+
+    if (pressed && m_State != RauxState_Attacking)
+    {
+        m_ShotAir = m_bAirAttack = m_pPhysicsComponent->IsInAir();
+        m_ShotLow = !m_ShotAir && m_DownHeld;
+        m_State = RauxState_Attacking;
+        m_AttackAnim = "ranged";
+        m_bAttackHitDone = false;
+        m_AttackMs = m_ChargeMs = 0;
+        team.charging = type == AmmoType_Dynamite && !m_ShotAir && team.ammo > 0;
+        m_pAnimationComponent->SetAnimation("idle");
+    }
+    else if (m_State != RauxState_Attacking || m_AttackAnim != "ranged") return;
+    else m_AttackMs += msDiff;
+
+    if (team.charging)
+    {
+        if (m_ChargeMs < 2000) m_ChargeMs += msDiff;
+        m_ShotFrame = m_ShotLow ? 97 : (m_ChargeMs < 225 ? 94 : 95);
+        if (held) return;
+        team.charging = false;
+        m_AttackMs = 0;
+    }
+
+    const uint32 hit = type == AmmoType_Pistol ? (m_ShotLow ? 275 : m_ShotAir ? 50 : 150) :
+        type == AmmoType_Magic ? (m_ShotLow ? 200 : m_ShotAir ? 50 : 175) : 0;
+    const uint32 end = type == AmmoType_Pistol ? (m_ShotLow ? 825 : m_ShotAir ? 275 : 650) :
+        type == AmmoType_Magic ? (m_ShotLow ? 400 : m_ShotAir ? 350 : 425) :
+        (m_ShotLow ? 200 : m_ShotAir ? 160 : 275);
+    if (!m_bAttackHitDone && m_AttackMs >= hit)
+    {
+        m_bAttackHitDone = true;
+        // Recheck at contact: the other player could have used the last round.
+        if (team.ammo > 0)
+        {
+            Point impulse(0,0);
+            if (type == AmmoType_Dynamite)
+            {
+                const double power = 2.0 + 8.0 * m_ChargeMs / 2000.0;
+                impulse = m_ShotAir ? Point(3.2,0) : Point(power, -power);
+            }
+            const Point offset(m_Direction == Direction_Left ? -50 : 50, m_ShotLow ? 20 : -20);
+            ActorTemplates::CreateClawProjectile(type, m_Direction,
+                m_pPositionComponent->GetPosition() + offset, m_pOwner->GetGUID(), impulse);
+            if (!g_pApp->GetGameCheats()->clawInfiniteAmmo)
+                ammo->AddAmmo(type, -1);
+            team.ammo = ammo->GetRemainingAmmo(type);
+            LOG("[COOP] Scarlet fired " + ToStr(team.weapon) + ", remaining " + ToStr(team.ammo));
+        }
+        else
+        {
+            m_ShotFrame = m_ShotLow ? 74 : m_ShotAir ? 78 : 70;
+            ReturnToPhysicsState();
+            return;
+        }
+    }
+
+    if (type == AmmoType_Pistol)
+    {
+        const int base = m_ShotAir ? 78 : m_ShotLow ? 74 : 70;
+        m_ShotFrame = base + (m_AttackMs < hit / 2 ? 0 : m_AttackMs < hit ? 1 :
+            m_AttackMs < hit + 50 ? 2 : m_AttackMs < end - 65 ? 3 : 0);
+    }
+    else if (type == AmmoType_Magic)
+        m_ShotFrame = m_AttackMs < hit ? (m_ShotLow ? 74 : m_ShotAir ? 78 : 82) :
+            (m_ShotLow ? 84 : m_ShotAir ? 85 : 83);
+    else m_ShotFrame = m_ShotAir ? 98 : m_ShotLow ? 45 : 96;
+    if (m_AttackMs >= end) ReturnToPhysicsState();
 }
 
 void RauxControllableComponent::ReadInput(uint32 msDiff)
 {
     GamepadState pad = Gamepad::Read(0);
+    if (Coop().enabled)
+    {
+        Coop().connected = pad.bConnected;
+        if (pad.bRegroupPressed) Coop().regroup = true;
+        if (Coop().bossIntro) pad = GamepadState();
+    }
 
     if (m_State == RauxState_Dying || m_State == RauxState_TakingDamage)
     {
@@ -143,6 +538,26 @@ void RauxControllableComponent::ReadInput(uint32 msDiff)
     }
 
     const bool bOnGround = !m_pPhysicsComponent->IsInAir();
+
+    if (!m_ScarletFrames.empty())
+    {
+        m_DownHeld = bOnGround && pad.moveY > 0 && !pad.bBlock;
+        m_LookMs = bOnGround && pad.moveY < 0 && !pad.moveX && !pad.bBlock &&
+            m_State == RauxState_Standing ? m_LookMs + msDiff : 0;
+        if (pad.moveY && !pad.bBlock && !m_OnRope && m_State != RauxState_Attacking &&
+            m_State != RauxState_Blocking)
+            m_pPhysicsComponent->RequestClimb(Point(0, 5 * pad.moveY));
+        else if (CanDuckDuringAttack())
+            m_pPhysicsComponent->RequestClimb(Point(0, 5));
+        if (IsClimbing() || m_OnRope)
+        {
+            m_DownHeld = false;
+            m_LookMs = 0;
+            m_pPhysicsComponent->SetCurrentSpeed(Point(0, pad.bJump ? -MOVE_SPEED * msDiff : 0));
+            return;
+        }
+        if (m_DownHeld && pad.moveX) VOnDirectionChange(pad.moveX < 0 ? Direction_Left : Direction_Right);
+    }
 
     // Blocking is held, not pressed, and only on the ground. Holding down as
     // well lowers the guard.
@@ -162,18 +577,22 @@ void RauxControllableComponent::ReadInput(uint32 msDiff)
         ReturnToPhysicsState();
     }
 
-    if (pad.bStabPressed)
+    if (Coop().enabled && !m_ScarletFrames.empty())
+        UpdateRanged(msDiff, pad.bStabPressed, pad.bStab, pad.bNextWeaponPressed);
+
+    // In PvP only Le Rauxe uses Y.
+    if (m_ScarletFrames.empty() && pad.bStabPressed)
     {
         StartAttack("stab");
     }
     else if (pad.bAttackPressed)
     {
-        StartAttack("strike");
+        OnAttack();
     }
 
     Point move(0, 0);
     move.x = pad.moveX * MOVE_SPEED * (float)msDiff;
-    if (pad.bJump)
+    if (pad.bJump && !m_DownHeld)
     {
         move.y = -MOVE_SPEED * (float)msDiff;
     }
@@ -183,6 +602,38 @@ void RauxControllableComponent::ReadInput(uint32 msDiff)
 //---------------------------------------------------------------------------------------------------------------------
 // Physics callbacks
 //---------------------------------------------------------------------------------------------------------------------
+
+bool RauxControllableComponent::IsClimbing()
+{
+    return m_pPhysicsComponent && m_pPhysicsComponent->IsClimbing();
+}
+
+void RauxControllableComponent::VOnClimb(bool up, bool top)
+{
+    if (m_ClimbTop != top || m_ClimbUp != up) m_TraversalMs = 0;
+    m_ClimbTop = top;
+    m_ClimbUp = up;
+    m_ClimbPaused = false;
+    m_Ducked = false;
+}
+
+void RauxControllableComponent::VOnAttachedToRope()
+{
+    m_OnRope = true;
+    m_TraversalMs = 0;
+    m_State = RauxState_Standing;
+    m_pPhysicsComponent->SetGravityScale(0.0f);
+    m_pPhysicsComponent->OnAttachedToRope();
+}
+
+void RauxControllableComponent::VDetachFromRope()
+{
+    if (!m_OnRope) return;
+    m_OnRope = false;
+    m_pPhysicsComponent->RestoreGravityScale();
+    m_pPhysicsComponent->OnDetachedFromRope();
+    ReturnToPhysicsState();
+}
 
 void RauxControllableComponent::VOnStartFalling()
 {
@@ -202,6 +653,9 @@ void RauxControllableComponent::VOnLandOnGround(float fromHeight)
         return;
     }
 
+    if (!m_ScarletFrames.empty() && fromHeight > g_pApp->GetGlobalOptions()->clawMinFallHeight)
+        m_LandingMs = 400;
+
     // A swing started in the air carries on to its end on the ground.
     if (m_State == RauxState_Attacking)
     {
@@ -220,6 +674,11 @@ void RauxControllableComponent::VOnStartJumping()
         return;
     }
 
+    if (!m_ScarletFrames.empty() && m_State != RauxState_Jumping)
+    {
+        m_Flipping = (++m_JumpCount % 4 == 0);
+        m_FlipMs = 0;
+    }
     m_pAnimationComponent->SetAnimation("jump");
     m_State = RauxState_Jumping;
 }
@@ -292,23 +751,59 @@ void RauxControllableComponent::StartAttack(const std::string& animName)
 
     m_bAirAttack = m_pPhysicsComponent->IsInAir();
     m_AttackAnim = animName;
+    if (!m_ScarletFrames.empty() && m_bAirAttack)
+        m_AttackAnim = "airslash";
+    else if (!m_ScarletFrames.empty() && m_DownHeld)
+        m_AttackAnim = "duckslash";
+    else if (!m_ScarletFrames.empty() && animName == "strike")
+    {
+        // Roll once per accepted standing attack.
+        const int roll = rand() % 20;
+        if (roll < 8) m_AttackAnim = "slash";
+        else if (roll < 13) m_AttackAnim = "thrust";
+        else if (roll < 16) m_AttackAnim = "punch";
+        else m_AttackAnim = "kick";
+    }
+    if (Coop().enabled && !m_bAirAttack && !m_DownHeld &&
+        (Coop().powerup == PowerupType_FireSword || Coop().powerup == PowerupType_FrostSword ||
+         Coop().powerup == PowerupType_LightningSword))
+        m_AttackAnim = "slash";
+    m_AttackMs = 0;
     m_bAttackHitDone = false;
     m_State = RauxState_Attacking;
-    m_pAnimationComponent->SetAnimation(animName);
+    m_pAnimationComponent->SetAnimation(GetMove(m_AttackAnim) ? "idle" : m_AttackAnim);
 }
 
 void RauxControllableComponent::SpawnAttackDamage()
 {
     m_bAttackHitDone = true;
+    UpdateScarlet(0);
 
     Point areaPosition = m_pPositionComponent->GetPosition();
-    areaPosition.x += (m_Direction == Direction_Left) ? -ATTACK_AREA_OFFSET_X : ATTACK_AREA_OFFSET_X;
+    const ScarletMove* move = GetMove(m_AttackAnim);
+    const int offset = move ? move->offsetX : ATTACK_AREA_OFFSET_X;
+    areaPosition.x += (m_Direction == Direction_Left) ? -offset : offset;
+    if (move) areaPosition.y += move->offsetY;
+
+    if (Coop().enabled)
+    {
+        auto power = Coop().powerup;
+        if (power == PowerupType_FireSword || power == PowerupType_FrostSword ||
+            power == PowerupType_LightningSword)
+        {
+            auto proto = power == PowerupType_FireSword ? ActorPrototype_FireSwordProjectile :
+                power == PowerupType_FrostSword ? ActorPrototype_FrostSwordProjectile : ActorPrototype_LightningSwordProjectile;
+            ActorTemplates::CreateActor_Projectile(proto, areaPosition, m_Direction, m_pOwner->GetGUID());
+            return;
+        }
+    }
 
     ActorTemplates::CreateAreaDamage(
         areaPosition,
-        Point(ATTACK_AREA_WIDTH, ATTACK_AREA_HEIGHT),
-        (m_AttackAnim == "stab") ? STAB_DAMAGE : STRIKE_DAMAGE,
-        CollisionFlag_EnemyAIAttack,
+        Point(move ? move->width : ATTACK_AREA_WIDTH, ATTACK_AREA_HEIGHT),
+        Coop().enabled && Coop().powerup == PowerupType_Catnip ? 100 :
+            move ? move->damage : (m_AttackAnim == "stab" ? STAB_DAMAGE : STRIKE_DAMAGE),
+        Coop().enabled ? CollisionFlag_ClawAttack : CollisionFlag_EnemyAIAttack,
         "Rectangle",
         DamageType_MeleeAttack,
         m_Direction,
@@ -337,7 +832,7 @@ void RauxControllableComponent::VOnAnimationFrameChanged(Animation* pAnimation, 
         return;
     }
 
-    if ((animName == "hithigh" || animName == "hitlow") && pAnimation->IsAtLastAnimFrame() &&
+    if (m_ScarletFrames.empty() && (animName == "hithigh" || animName == "hitlow") && pAnimation->IsAtLastAnimFrame() &&
         m_State == RauxState_TakingDamage)
     {
         ReturnToPhysicsState();
@@ -352,6 +847,8 @@ void RauxControllableComponent::VOnAnimationFrameChanged(Animation* pAnimation, 
 
 void RauxControllableComponent::VOnAnimationLooped(Animation* pAnimation)
 {
+    if (m_State == RauxState_Attacking && (GetMove(m_AttackAnim) || m_AttackAnim == "ranged")) return;
+    if (m_State == RauxState_TakingDamage && !m_ScarletFrames.empty()) return;
     // Safety net for animations short enough to loop before a frame change
     // at their last frame was seen.
     if (m_State == RauxState_Attacking || m_State == RauxState_TakingDamage)
@@ -390,7 +887,7 @@ void RauxControllableComponent::ReturnToPhysicsState()
 
 bool RauxControllableComponent::VCanResistDamage(DamageType damageType, Point impactPoint)
 {
-    if (m_State != RauxState_Blocking)
+    if (damageType == DamageType_DeathTile || m_State != RauxState_Blocking)
     {
         return false;
     }
@@ -416,7 +913,11 @@ void RauxControllableComponent::VOnHealthChanged(int32 oldHealth, int32 newHealt
 
     LOG("[PVP] Le Rauxe hit: " + ToStr(oldHealth) + " -> " + ToStr(newHealth));
 
+    if (Coop().enabled && !Coop().ready) return;
     m_pAnimationComponent->SetAnimation((rand() % 2) ? "hithigh" : "hitlow");
+    VDetachFromRope();
+    m_Ducked = m_DownHeld = false;
+    m_LookMs = 0;
     m_State = RauxState_TakingDamage;
 
     m_pHealthComponent->SetInvulnerable(true);
@@ -433,11 +934,20 @@ void RauxControllableComponent::VOnHealthBelowZero(DamageType damageType, int so
         return;
     }
 
+    VDetachFromRope();
     m_State = RauxState_Dying;
     m_pAnimationComponent->SetAnimation("dead");
     m_pPhysicsComponent->SetCurrentSpeed(Point(0, 0));
     Util::PlaySimpleSound(RAUX_DEATH_SOUND);
 
+    if (Coop().enabled)
+    {
+        Coop().health = 0;
+        Coop().reviveMs = 2500;
+        m_pHealthComponent->SetInvulnerable(true);
+        LOG("[COOP] Scarlet down");
+        return;
+    }
     PvPState& pvp = GetPvPState();
     pvp.clawWins++;
     LOG("[PVP] Claw wins the round. Claw " + ToStr(pvp.clawWins) + " : " + ToStr(pvp.rauxWins) + " Le Rauxe");
@@ -447,6 +957,11 @@ void RauxControllableComponent::VOnHealthBelowZero(DamageType damageType, int so
 
 void RauxControllableComponent::SendHealthToHud()
 {
+    if (Coop().enabled)
+    {
+        Coop().health = m_pHealthComponent->GetHealth() > 0 ? m_pHealthComponent->GetHealth() : 0;
+        return;
+    }
     // The boss health bar under the HUD is his health bar.
     const int maxHealth = 100;
     const int health = (m_pHealthComponent->GetHealth() > 0) ? (int)m_pHealthComponent->GetHealth() : 0;
@@ -460,9 +975,17 @@ void RauxControllableComponent::SendHealthToHud()
 
 void RauxControllableComponent::ClawDiedDelegate(IEventDataPtr pEvent)
 {
+    if (Coop().enabled)
+    {
+        // ClawGameLogic queues the actual checkpoint teleport after this event.
+        Coop().regroup = true;
+        Coop().bossIntro = false;
+        return;
+    }
     // The game puts Claw back at his spawn point with full health on its own;
     // Le Rauxe only has to go back to his corner.
     PvPState& pvp = GetPvPState();
+    VDetachFromRope();
     pvp.rauxWins++;
     LOG("[PVP] Le Rauxe wins the round. Claw " + ToStr(pvp.clawWins) + " : " + ToStr(pvp.rauxWins) + " Le Rauxe");
 

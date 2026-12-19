@@ -75,6 +75,14 @@ public:
     // try to find an image in the image map.
     // Now it is lazy functions. It does not update image until a GetCurrentImage call.
     weak_ptr<Image> GetCurrentImage();
+
+    void SetPoseOverride(shared_ptr<Image> pose, int angle = 0)
+    {
+        m_PoseOverride = pose;
+        m_PoseAngle = angle;
+    }
+    int GetPoseAngle() const { return m_IsMirrored ? -m_PoseAngle : m_PoseAngle; }
+
     void SetImage(std::string imageName);
 
     void SetMirrored(bool mirrored) { m_IsMirrored = mirrored; }
@@ -96,6 +104,8 @@ protected:
 
     void UpdateCurrentImage();
 
+    shared_ptr<Image> m_PoseOverride;
+    int m_PoseAngle = 0;
     shared_ptr<Image> m_CachedImage;
     std::string m_CurrentImageName;
     bool m_IsCachedImageExpired;

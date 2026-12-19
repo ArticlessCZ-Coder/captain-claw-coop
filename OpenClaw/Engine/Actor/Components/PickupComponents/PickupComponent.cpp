@@ -1,4 +1,5 @@
 #include "PickupComponent.h"
+#include "../../../GameApp/BaseGameLogic.h"
 #include "../TriggerComponents/TriggerComponent.h"
 #include "../ControllerComponents/ScoreComponent.h"
 #include "../ControllerComponents/LifeComponent.h"
@@ -11,6 +12,7 @@
 #include "../GlitterComponent.h"
 
 #include "../../../GameApp/BaseGameApp.h"
+#include "../../../GameApp/Coop.h"
 #include "../../../UserInterface/HumanView.h"
 #include "../../../Scene/SceneNodes.h"
 
@@ -81,8 +83,22 @@ void PickupComponent::VOnActorEnteredTrigger(Actor* pActorWhoEntered, FixtureTyp
 {
     // Check if pickup was really "picked up"
     // Note: Actor is not destroyed here. subclasses need to handle it.
+    if (m_CollectedByTeam) return;
+    if (Coop().IsPartner(pActorWhoEntered->GetGUID()))
+    {
+        if (Coop().health <= 0) return;
+        // Health belongs to the collector. Save data, ammo, points, warps
+        // and level exits belong to the party's campaign leader.
+        if (!ApplyToCollector())
+        {
+            auto leader = g_pApp->GetGameLogic()->GetClawActor();
+            if (!leader) return;
+            pActorWhoEntered = leader.get();
+        }
+    }
     if (VOnApply(pActorWhoEntered))
     {
+        m_CollectedByTeam = Coop().enabled;
         if (m_PickupType != PickupType_None)
         {
             IEventMgr::Get()->VTriggerEvent(IEventDataPtr(new EventData_Item_Picked_Up(m_PickupType)));

@@ -1,4 +1,5 @@
 #include "SoundTriggerComponent.h"
+#include "../../../GameApp/Coop.h"
 #include "../ControllableComponent.h"
 #include "../FollowableComponent.h"
 
@@ -51,6 +52,7 @@ TiXmlElement* SoundTriggerComponent::VGenerateXml()
 
 void SoundTriggerComponent::VOnActorEnteredTrigger(Actor* pActorWhoPickedThis, FixtureType triggerType)
 {
+    if (Coop().IsPartner(pActorWhoPickedThis->GetGUID())) return;
     shared_ptr<ClawControllableComponent> pClaw =
         MakeStrongPtr(pActorWhoPickedThis->GetComponent<ClawControllableComponent>(ClawControllableComponent::g_Name));
     assert(pClaw != nullptr);

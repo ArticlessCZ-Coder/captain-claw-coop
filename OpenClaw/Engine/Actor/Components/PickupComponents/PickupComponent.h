@@ -21,6 +21,7 @@ public:
     virtual TiXmlElement* VGenerateXml() override;
 
     virtual bool VOnApply(Actor* pActorWhoPickedThis) = 0;
+    virtual bool ApplyToCollector() const { return false; }
     virtual void VOnActorEnteredTrigger(Actor* pActorWhoEntered, FixtureType triggerType) override;
 
     PickupType GetPickupType() { return m_PickupType; }
@@ -30,6 +31,7 @@ protected:
     virtual void VCreateInheritedXmlElements(TiXmlElement* pBaseElement) = 0;
 
     PickupType m_PickupType;
+    bool m_CollectedByTeam = false;
     std::string m_PickupSound;
 };
 
@@ -91,6 +93,7 @@ class HealthPickupComponent : public PickupComponent
 {
 public:
     HealthPickupComponent();
+    bool ApplyToCollector() const override { return true; }
 
     static const char* g_Name;
     virtual const char* VGetName() const { return g_Name; }

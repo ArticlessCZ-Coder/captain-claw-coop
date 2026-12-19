@@ -1,6 +1,7 @@
 #include "Converters.h"
 #include "../Events/Events.h"
 #include "../GameApp/PvP.h"
+#include "../GameApp/Coop.h"
 
 void FixupWwdObject(WwdObject* pObj, int levelNumber);
 
@@ -379,6 +380,11 @@ TiXmlElement* WwdToXml(WapWwd* wapWwd, int levelNumber)
     }
 
     root->LinkEndChild(CreateClawActor(wapWwd));
+    if (Coop().enabled)
+    {
+        Coop().ResetLevel();
+        root->LinkEndChild(CreatePlayerRauxActor(Point(wapWwd->properties.startX, wapWwd->properties.startY)));
+    }
 
     if (IsPvP() && levelNumber == GetPvPState().arenaLevel)
     {

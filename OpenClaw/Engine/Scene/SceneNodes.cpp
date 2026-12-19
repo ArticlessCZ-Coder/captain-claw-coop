@@ -4,6 +4,7 @@
 #include "../Actor/ActorComponent.h"
 #include "../Actor/Components/RenderComponent.h"
 #include "../GameApp/BaseGameApp.h"
+#include "../GameApp/Coop.h"
 
 //=================================================================================================
 // SceneNodeProperties Implementation
@@ -439,6 +440,15 @@ void CameraNode::SetViewPosition(Scene* pScene)
         Point targetPos = m_pTarget->VGetProperties()->GetPosition();
         // Center camera
         Point scale = g_pApp->GetScale();
+        const auto& team = Coop();
+        if (team.ready && team.health > 0 && !team.bossIntro &&
+            m_pTarget->VGetProperties()->GetActorId() == team.claw)
+        {
+            Point d = team.position - targetPos;
+            // Do not drag the view across the map on a warp or respawn.
+            if (fabs(d.x) < m_Width * 0.9 / scale.x && fabs(d.y) < m_Height * 0.85 / scale.y)
+                targetPos = targetPos + Point(d.x * 0.5, d.y * 0.5);
+        }
         Point cameraPos = targetPos - Point((m_Width / 2) / scale.x, (m_Height / 2) / scale.y);
         VSetPosition(cameraPos);
     }

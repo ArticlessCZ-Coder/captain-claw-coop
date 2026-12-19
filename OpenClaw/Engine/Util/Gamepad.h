@@ -23,6 +23,10 @@ struct GamepadState
     bool bBlock = false;      // B or right shoulder
 
     // True only on the frame the button went down.
+    bool bNextWeapon = false;
+    bool bNextWeaponPressed = false;
+    bool bRegroup = false;
+    bool bRegroupPressed = false;
     bool bJumpPressed = false;
     bool bAttackPressed = false;
     bool bStabPressed = false;

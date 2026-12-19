@@ -1,4 +1,5 @@
 #include "PhysicsComponent.h"
+#include "../../GameApp/Coop.h"
 #include "../../Physics/ClawPhysics.h"
 #include "../../GameApp/BaseGameLogic.h"
 #include "../../GameApp/BaseGameApp.h"
@@ -647,6 +648,8 @@ set_velocity:
         if (fabs(m_CurrentSpeed.x) > DBL_EPSILON)
         {
             double runSpeed = g_pApp->GetGlobalOptions()->runSpeed;
+            if (Coop().IsPartner(m_pOwner->GetGUID()) && Coop().powerup == PowerupType_Catnip)
+                runSpeed = g_pApp->GetGlobalOptions()->powerupRunSpeed;
             if (auto pPowerupComp = MakeStrongPtr(m_pOwner->GetComponent<PowerupComponent>()))
             {
                 if (pPowerupComp->HasPowerup(PowerupType_Catnip))

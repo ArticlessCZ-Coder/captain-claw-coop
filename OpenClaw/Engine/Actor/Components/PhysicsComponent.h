@@ -55,6 +55,8 @@ public:
     void StopMovement() { m_CurrentSpeed = 0; m_ConstantSpeed = 0; }
 
     void RequestClimb(Point climbMovement);
+    void EnableClimbing() { m_CanClimb = true; }
+    ControllableComponent* GetController() const { return m_pControllableComponent; }
 
     void OnBeginFootContact();
     void OnEndFootContact();

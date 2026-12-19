@@ -16,6 +16,7 @@
 #include "Engine/Physics/ClawPhysics.h"
 #include "Engine/GameApp/GameSaves.h"
 #include "Engine/GameApp/PvP.h"
+#include "Engine/GameApp/Coop.h"
 
 ClawGameLogic::ClawGameLogic()
 {
@@ -243,6 +244,8 @@ void ClawGameLogic::TeleportActorDelegate(IEventDataPtr pEventData)
     IEventMgr::Get()->VTriggerEvent(IEventDataPtr(
         new EventData_Move_Actor(pCastEventData->GetActorId(), pCastEventData->GetDestination())));
     pActor->GetPositionComponent()->SetPosition(pCastEventData->GetDestination());
+    if (Coop().ready && pCastEventData->GetHasScreenSfx() && pActor->GetGUID() == Coop().claw)
+        Coop().regroup = true;
 }
 
 void ClawGameLogic::RequestChangeAmmoTypeDelegate(IEventDataPtr pEventData)
@@ -402,6 +405,11 @@ void ClawGameLogic::CheckpointReachedDelegate(IEventDataPtr pEventData)
         return;
     }
 
+    if (Coop().IsPartner(pActor->GetGUID()))
+    {
+        pActor = GetClawActor();
+        if (!pActor) return;
+    }
     m_CurrentSpawnPosition = pCastEventData->GetSpawnPoint();
 
     if (pCastEventData->IsSaveCheckpoint())
@@ -432,6 +440,7 @@ void ClawGameLogic::CheckpointReachedDelegate(IEventDataPtr pEventData)
         checkpointSave.magicCount = pAmmoComponent->GetRemainingAmmo(AmmoType_Magic);
         checkpointSave.dynamiteCount = pAmmoComponent->GetRemainingAmmo(AmmoType_Dynamite);
 
+        if (Coop().enabled) checkpointSave.SetPartner(Coop().health, Coop().weapon);
         m_pGameSaveMgr->AddCheckpointSave(m_pCurrentLevel->GetLevelNumber(), checkpointSave);
 
         // If not in testing mode
@@ -440,7 +449,7 @@ void ClawGameLogic::CheckpointReachedDelegate(IEventDataPtr pEventData)
             TiXmlDocument saveGamesDoc;
             saveGamesDoc.LinkEndChild(m_pGameSaveMgr->ToXml());
             std::string savesFilePath = g_pApp->GetGameConfig()->userDirectory + g_pApp->GetGameConfig()->savesFile;
-            saveGamesDoc.SaveFile(savesFilePath.c_str());
+            if (!saveGamesDoc.SaveFile(savesFilePath.c_str())) LOG_ERROR("Cannot save " + savesFilePath);
         }
     }
 }
@@ -505,6 +514,15 @@ void ClawGameLogic::UpdatedPowerupStatusDelegate(IEventDataPtr pEventData)
     if (!pActor)
     {
         return;
+    }
+
+    // A single power-up clock belongs to Claw. Apply the same effects to P2
+    // without broadcasting a duplicate timer or registering another HUD.
+    if (Coop().ready && pActor->GetGUID() == Coop().claw)
+    {
+        Coop().powerup = pCastEventData->IsPowerupFinished() ? PowerupType_None : pCastEventData->GetPowerupType();
+        UpdatedPowerupStatusDelegate(IEventDataPtr(new EventData_Updated_Powerup_Status(
+            Coop().scarlet, pCastEventData->GetPowerupType(), pCastEventData->IsPowerupFinished())));
     }
 
     // Clear all existing effects

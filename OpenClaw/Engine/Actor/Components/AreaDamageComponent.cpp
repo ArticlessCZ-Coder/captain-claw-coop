@@ -1,4 +1,5 @@
 #include "AreaDamageComponent.h"
+#include "../../GameApp/Coop.h"
 #include "../../GameApp/BaseGameApp.h"
 #include "../../GameApp/BaseGameLogic.h"
 
@@ -68,7 +69,13 @@ bool AreaDamageComponent::VOnApply(Actor* pActorWhoPickedThis)
     // enemies hit the player and the player hit enemies, because the two sit
     // in different collision layers; a second player (PvP) shares Claw's layer
     // and stands inside his own enemy-attack area.
-    if (pActorWhoPickedThis->GetGUID() == (uint32)m_SourceActorId)
+    // In co-op Claw and Scarlet never hurt each other either: no friendly fire.
+    const auto& team = Coop();
+    const auto victim = pActorWhoPickedThis->GetGUID();
+    if (team.ready && (victim == team.claw || victim == team.scarlet) &&
+        ((uint32)m_SourceActorId == team.claw || (uint32)m_SourceActorId == team.scarlet))
+        return false;
+    if (victim == (uint32)m_SourceActorId)
     {
         return false;
     }
