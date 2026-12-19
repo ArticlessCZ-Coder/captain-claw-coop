@@ -1,4 +1,7 @@
 #include "GameHUD.h"
+#ifdef _WIN32
+#include "../GameApp/OnlineView.h"
+#endif
 #include "../GameApp/Coop.h"
 #include "../GameApp/Solo.h"
 #include <SDL2/SDL_image.h>
@@ -103,6 +106,9 @@ void ScreenElementHUD::VOnRender(uint32 msDiff)
     Point scale = g_pApp->GetScale();
     int cameraWidth = m_pCamera->GetWidth();
     const int shift = Coop().enabled ? SDL2HUDSceneNode::SharedOffset((int)(cameraWidth / scale.x)) : 0;
+#ifdef _WIN32
+    Online::UpdateHud(this);
+#endif
     if (Coop().ready) DrawPartner();
 
     if (IsElementVisible("score"))

@@ -120,4 +120,7 @@ else (Emscripten)
     endif (Android)
 endif (Emscripten)
 
+if(WIN32)
+    list(APPEND TARGET_LIBS ws2_32)
+endif()
 target_link_libraries(openclaw ${TARGET_LIBS})

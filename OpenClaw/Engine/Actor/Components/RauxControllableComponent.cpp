@@ -1,4 +1,7 @@
 #include "RauxControllableComponent.h"
+#ifdef _WIN32
+#include "../../GameApp/OnlineView.h"
+#endif
 #include "ScarletFlip.h"
 #include "PhysicsComponent.h"
 #include "RenderComponent.h"
@@ -225,6 +228,9 @@ void RauxControllableComponent::VPostInit()
             auto pose = std::make_shared<Image>(texture);
             // 160x128 frames, pivot (80,124), painted floor 60 px below body center.
             pose->SetOffset(0, 0);
+#ifdef _WIN32
+            Online::TagScarlet(pose, i);
+#endif
             m_ScarletFrames.push_back(pose);
         }
         UpdateScarlet(0);

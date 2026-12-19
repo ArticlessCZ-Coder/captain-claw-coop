@@ -1,4 +1,7 @@
 #include "PidLoader.h"
+#ifdef _WIN32
+#include "../../GameApp/OnlineView.h"
+#endif
 
 #include "../../Graphics2D/Image.h"
 #include "../../GameApp/BaseGameApp.h"
@@ -104,6 +107,9 @@ shared_ptr<Image> PidResourceLoader::LoadAndReturnImage(const char* resourceStri
         }
     }
 
+#ifdef _WIN32
+    Online::TagPid(extraData->GetImage(), resourceString);
+#endif
     return extraData->GetImage();
 }
 

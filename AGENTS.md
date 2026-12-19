@@ -7,7 +7,7 @@ vyžaduje **pečlivou dokumentaci každé změny**. Práce, která ji nemá, nen
 hotová.
 
 Cíl projektu: OpenClaw (C++ port Captain Claw) → PvP aréna → lokální co-op →
-online co-op přes P2P (host-authoritative, ENet). Majitel komunikuje česky,
+online co-op přes P2P (hostitel řídí hru, záloha přes TURN). Majitel komunikuje česky,
 dokumentace pro hráče a majitele je česky. Komentáře v kódu a commit
 zprávy jsou anglicky, jako ve zbytku repa.
 
@@ -19,7 +19,7 @@ zprávy jsou anglicky, jako ve zbytku repa.
 | [PVP.md](PVP.md) | PvP aréna (Le Rauxe / Scarlet), sestavení na Windows |
 | [SCARLET_ANIMACE.md](SCARLET_ANIMACE.md) | Časování Clawových animací a jak na ně Scarlet navazuje |
 | [SCARLET_HLASKY.md](SCARLET_HLASKY.md) | Hlášky Scarlet: texty, názvy souborů, převod, kdy je hra pouští |
-| [ONLINE.md](ONLINE.md) | Návrh online co-opu přes P2P: požadavky, model hostitele, způsoby spojení, postup (zatím bez kódu) |
+| [ONLINE.md](ONLINE.md) | Online co-op, aktuální stav předání mezi agenty, další krok, testy a provoz |
 | [MIYOO_PORT.md](MIYOO_PORT.md) | Změny zděděné z forku pro Miyoo Mini |
 | `build_win.sh` | Sestavení na Windows (VS Build Tools 2026, 32 bit) |
 | `test-coop.ps1` | Smoke test co-opu přes levely 1–11 |
@@ -50,10 +50,19 @@ zprávy jsou anglicky, jako ve zbytku repa.
      napiš v předávací zprávě jako **neověřeno**. Netvrď, že to funguje.
 6. **Commity.** Malé a tematické, anglická zpráva ve stylu repa: první
    řádek říká, co se změnilo pro hráče nebo vývojáře, tělo vysvětluje proč.
-   Necommituj rozdělanou práci jako jeden obří commit. Nic nepushuj
+   Po každém ověřeném kroku commitni vlastní změny včetně dokumentace.
+   Ve sdílených souborech vybírej jen vlastní úpravy. Nic nepushuj
    a nezakládej vzdálený repozitář bez souhlasu majitele.
 7. **Předání.** Na konci práce shrň majiteli (česky): co se změnilo, kde je
    to zdokumentované, co bylo otestováno a jak, co zůstává otevřené.
+
+## Předávání online co-opu
+
+Při práci na online co-opu začni sekcí „Předání“ v [ONLINE.md](ONLINE.md).
+Zapiš převzetí fáze a soubory. Po každém funkčním kroku, testu, změně
+rozhodnutí, zjištění blokátoru a před přerušením práce aktualizuj stav
+nahoře, řádek fáze a stručnou historii. Uveď přesný další krok, aby mohl
+Codex nebo Claude navázat bez čtení předchozí konverzace.
 
 ## Technické zásady
 

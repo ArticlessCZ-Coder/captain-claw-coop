@@ -1,5 +1,8 @@
 #include <cmath>
 #include "SceneNodes.h"
+#ifdef _WIN32
+#include "../GameApp/OnlineView.h"
+#endif
 #include "Scene.h"
 #include "../Actor/ActorComponent.h"
 #include "../Actor/Components/RenderComponent.h"
@@ -211,7 +214,11 @@ void RootNode::VRenderChildren(Scene* pScene)
                 break;
 
             case RenderPass_Actor:
-                m_ChildrenList[pass]->VRenderChildren(pScene);
+#ifdef _WIN32
+                if (Online::Viewer()) Online::DrawActors(pScene->GetRenderer());
+                else
+#endif
+                    m_ChildrenList[pass]->VRenderChildren(pScene);
                 break;
 
             case RenderPass_HUD:
@@ -434,6 +441,14 @@ void CameraNode::VRender(Scene* pScene)
 
 void CameraNode::SetViewPosition(Scene* pScene)
 {
+#ifdef _WIN32
+    int remoteX, remoteY;
+    if (Online::Camera(remoteX, remoteY))
+    {
+        VSetPosition(Point(remoteX, remoteY) - m_CameraOffset);
+        return;
+    }
+#endif
     // If there is a target, make sure target is in the center of the camera
     if (m_pTarget)
     {

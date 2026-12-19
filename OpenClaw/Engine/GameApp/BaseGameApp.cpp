@@ -8,6 +8,10 @@
 #include "BaseGameLogic.h"
 #include "../UserInterface/HumanView.h"
 #include "../Util/Gamepad.h"
+#ifdef _WIN32
+#include "Online.h"
+#include "OnlineView.h"
+#endif
 #include "../Resource/ResourceMgr.h"
 #include "../Graphics2D/Image.h"
 
@@ -130,6 +134,24 @@ bool BaseGameApp::Initialize(int argc, char** argv)
     for (int argIdx = 1; argIdx < argc; argIdx++)
     {
         const std::string mode(argv[argIdx]);
+#ifdef _WIN32
+        if (mode == "--online-view")
+        {
+            if (argIdx+1 >= argc || !Online::StartViewer(argv[argIdx+1])) return false;
+            Coop().enabled = true;
+            m_DebugOptions.bSkipMenu = true;
+            m_DebugOptions.skipMenuToLevel = 1;
+            break;
+        }
+        if (mode == "--online-loopback")
+        {
+            if (!Online::StartHost()) { LOG_ERROR("[ONLINE] Loopback startup failed"); return false; }
+            Coop().enabled = true;
+            m_DebugOptions.bSkipMenu = true;
+            m_DebugOptions.skipMenuToLevel = 1;
+            break;
+        }
+#endif
         if (mode == "--coop" || mode == "--coop-menu" || mode == "--coop-continue")
         {
             Coop().enabled = true;
@@ -393,12 +415,30 @@ void BaseGameApp::StepLoop() {
         {
             HumanView* pView = GetHumanView();
             const bool bInGame = m_pGame->GetGameState() == GameState_IngameRunning;
-            Gamepad::PumpMenuKeys(!bInGame || (pView && pView->IsIngameMenuVisible()), bInGame);
+#ifdef _WIN32
+            Online::Poll(bInGame && !(pView && pView->IsIngameMenuVisible()));
+#endif
+#ifdef _WIN32
+            if (!Online::Viewer())
+#endif
+                Gamepad::PumpMenuKeys(!bInGame || (pView && pView->IsIngameMenuVisible()), bInGame);
         }
 
         // Handle all input events
         while (SDL_PollEvent(&event))
         {
+#ifdef _WIN32
+            if (Online::Viewer() && event.type != SDL_WINDOWEVENT && event.type != SDL_QUIT)
+            {
+                if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE)
+                {
+                    SDL_Event quit = {};
+                    quit.type = SDL_QUIT;
+                    SDL_PushEvent(&quit);
+                }
+                continue;
+            }
+#endif
             OnEvent(event);
         }
 
@@ -416,7 +456,16 @@ void BaseGameApp::StepLoop() {
             {
                 //PROFILE_CPU("ONLY GAME UPDATE");
                 IEventMgr::Get()->VUpdate(20); // Allow event queue to process for up to 20 ms
-                m_pGame->VOnUpdate(elapsedTime);
+#ifdef _WIN32
+                // Once resources are loaded the viewer never advances local physics.
+                if (Online::Viewer() && m_pGame->GetGameState() == GameState_IngameRunning)
+                    Online::TickViewer();
+                else
+#endif
+                    m_pGame->VOnUpdate(elapsedTime);
+#ifdef _WIN32
+                Online::Publish();
+#endif
             }
 
             // Render game
@@ -426,6 +475,9 @@ void BaseGameApp::StepLoop() {
                 pGameView->VOnRender(elapsedTime);
             }
 
+#ifdef _WIN32
+            Online::FinishView();
+#endif
             //m_pGame->VRenderDiagnostics();
         }
 
@@ -503,6 +555,9 @@ void BaseGameApp::OnEvent(SDL_Event& event)
     switch (event.type)
     {
         case SDL_QUIT:
+#ifdef _WIN32
+            Online::CloseViewer();
+#endif
         case SDL_APP_TERMINATING:
         {
             m_IsRunning = false;

@@ -1,4 +1,7 @@
 #include "Gamepad.h"
+#ifdef _WIN32
+#include "../GameApp/Online.h"
+#endif
 #include "../Logger/Logger.h"
 
 #include <string>
@@ -127,7 +130,8 @@ namespace
     }
 }
 
-GamepadState Gamepad::Read(int padIndex)
+// Menu polling must not consume the remote partner's button edges.
+static GamepadState ReadPhysicalPad(int padIndex)
 {
     GamepadState state;
     if (padIndex < 0 || padIndex >= MAX_PADS || !EnsureSubsystem())
@@ -195,6 +199,15 @@ GamepadState Gamepad::Read(int padIndex)
     return state;
 }
 
+GamepadState Gamepad::Read(int padIndex)
+{
+#ifdef _WIN32
+    GamepadState remote;
+    if (padIndex == 0 && Online::ReadPartner(remote)) return remote;
+#endif
+    return ReadPhysicalPad(padIndex);
+}
+
 void Gamepad::PumpMenuKeys(bool bMenuActive, bool bInGame)
 {
     if (!EnsureSubsystem())
@@ -210,7 +223,7 @@ void Gamepad::PumpMenuKeys(bool bMenuActive, bool bInGame)
     GamepadState state;
     if (bMenuActive || !slot.pController)
     {
-        state = Read(0);
+        state = ReadPhysicalPad(0);
     }
     else
     {

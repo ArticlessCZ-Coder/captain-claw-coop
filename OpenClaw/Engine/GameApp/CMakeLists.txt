@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.2)
 
+if(WIN32)
+    target_sources(openclaw PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Online.cpp)
+endif()
+
 target_sources(openclaw
     PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/BaseGameApp.h

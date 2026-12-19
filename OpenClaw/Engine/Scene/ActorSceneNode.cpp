@@ -1,5 +1,8 @@
 #include "Scene.h"
 #include "ActorSceneNode.h"
+#ifdef _WIN32
+#include "../GameApp/OnlineView.h"
+#endif
 #include "../Actor/Components/RenderComponent.h"
 #include "../Graphics2D/Image.h"
 #include "../GameApp/Coop.h"
@@ -78,6 +81,10 @@ void SDL2ActorSceneNode::VRender(Scene* pScene)
     SDL_SetTextureColorMod(actorImage->GetTexture(), colorMod.r, colorMod.g, colorMod.b);
 
     SDL_Renderer* renderer = pScene->GetRenderer();
+#ifdef _WIN32
+    Online::Record(m_Properties.GetActorId(), actorImage.get(), renderRect, arc->GetPoseAngle(),
+        arc->DrawMirrored(), colorMod, arc->GetAlpha());
+#endif
     SDL_RenderCopyEx(renderer, actorImage->GetTexture(), NULL, &renderRect, arc->GetPoseAngle(), NULL,
         arc->DrawMirrored() ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
 
