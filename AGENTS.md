@@ -11,6 +11,13 @@ online co-op přes P2P (hostitel řídí hru, záloha přes TURN). Majitel komun
 dokumentace pro hráče a majitele je česky. Komentáře v kódu a commit
 zprávy jsou anglicky, jako ve zbytku repa.
 
+**Co je vidět na GitHubu, je anglicky** (rozhodnutí majitele,
+2026-12-19): `README.md`, popis repozitáře, `README.md` ve složkách,
+názvy a popisy vydání, commit zprávy. Podrobné `.md` dokumenty v kořeni
+zůstávají česky a README na ně odkazuje s poznámkou, že jsou česky. Když
+přidáš funkci, kterou hráč uvidí, doplň ji i do anglického README
+(oddíl Features).
+
 ## Kde je co popsané
 
 | Soubor | Obsah |
@@ -27,6 +34,7 @@ zprávy jsou anglicky, jako ve zbytku repa.
 | `test-coop.ps1` | Smoke test co-opu přes levely 1–11 |
 | `tools/convert_scarlet_voice.py` | Převod nahrávek hlášek Scarlet do herního formátu (viz SCARLET_HLASKY.md) |
 | `assets-src/` | Zdrojové soubory podkladů (MP3 hlášek), ze kterých se dělají herní data |
+| `artwork/` | Ilustrace projektu (README, náhled na GitHubu). Vytvořil Codex, viz `artwork/README.md` |
 
 ## Povinné u každé změny
 

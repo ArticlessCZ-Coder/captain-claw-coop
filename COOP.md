@@ -39,6 +39,9 @@ Postavu Scarlet (kresby v `Build_Release/scarlet-frames/`, 102 snímků
 (OpenAI) na zadání majitele projektu. Nejsou to data z původní hry. Logika
 je zatím prozatímní: ověřená smoke testem, ne dlouhým hraním.
 
+Ilustraci projektu v `artwork/` (záhlaví README a náhled na GitHubu)
+vytvořil také Codex (OpenAI). Není z dat původní hry.
+
 Hlas Scarlet (`assets-src/scarlet-voice/`, `Build_Release/scarlet-voice/`)
 vznikl syntézou v ElevenLabs (tarif Creator, komerční licence). Viz
 [SCARLET_HLASKY.md](SCARLET_HLASKY.md).
@@ -414,6 +417,8 @@ přiletí v bublině. V logu se objeví `bubble (off-screen)` a `bubble popped`.
   ne data hry. Jsou v `.gitignore` a zůstávají jen lokálně.
 
 ## Historie změn
+
+- **2026-12-19:** Zapsán původ ilustrace v `artwork/` (Codex).
 
 - **2026-12-19:** Claw a Scarlet spolu mluví: 31 krátkých rozhovorů
   (začátek a konec levelu, nečinnost, pád, boss, záchrana, ukradené

@@ -2,11 +2,62 @@
 
 ![Captain Claw Coop](artwork/captain-claw-coop-github.jpg)
 
-Tento repozitář rozšiřuje OpenClaw o hru pro dva hráče: [PvP aréna](PVP.md),
-[lokální co-op Claw + Scarlet](COOP.md), později online co-op přes P2P.
-Pravidla pro přispěvatele (dokumentace, testy, commity) jsou v [AGENTS.md](AGENTS.md).
+A fan-made, non-commercial two-player extension of
+[OpenClaw](https://github.com/pjasicek/OpenClaw), the open-source
+reimplementation of *Captain Claw* (Monolith, 1997). Claw gets a partner:
+**Scarlet**, a sharp-tongued fox with a sword, pistol, magic and dynamite.
 
-Níže je původní README forku pro Miyoo Mini, ze kterého projekt vychází.
+## Features
+
+- **Local co-op campaign**: Claw on the keyboard, Scarlet on a gamepad,
+  levels 1-11 with shared lives, ammo and treasure.
+- **Co-op camera** in the style of modern 2D Mario games: a shared view, and
+  a player who falls behind floats back in a bubble.
+- **Voices**: Scarlet has her own voice lines, and she and Claw talk to
+  each other in short conversations. They take turns and never talk over
+  each other.
+- **Single Player as Claw or Scarlet**, chosen from the main menu.
+- **PvP arena**: Claw against Le Rauxe or Scarlet.
+- **Gamepad menus**: stick or d-pad to move, A to confirm, B to go back,
+  Start to pause.
+- **Online co-op**: in progress.
+
+## Running it
+
+You need your own copy of the original game: `CLAW.REZ` goes into
+`Build_Release/` and is never part of this repository. Build on Windows with
+Visual Studio Build Tools from Git Bash (`sh build_win.sh`), then start
+`Build_Release/openclaw-coop.exe` and choose **Multiplayer > Local Coop**.
+
+## Documentation
+
+The detailed documentation is written in Czech, the project owner's language:
+
+| File | Topic |
+|---|---|
+| [COOP.md](COOP.md) | Local co-op: controls, rules, camera, bubble, HUD, code map |
+| [PVP.md](PVP.md) | PvP arena, Windows build |
+| [ONLINE.md](ONLINE.md) | Online co-op: plan and current state |
+| [SCARLET_HLASKY.md](SCARLET_HLASKY.md) | Scarlet's voice lines |
+| [DIALOGY.md](DIALOGY.md), [DIALOGY_PRAVIDLA.md](DIALOGY_PRAVIDLA.md) | Claw and Scarlet conversations |
+| [SCARLET_ANIMACE.md](SCARLET_ANIMACE.md) | Scarlet's animation timing |
+| [AGENTS.md](AGENTS.md) | Rules for contributors, human or AI |
+
+## Credits
+
+- **Scarlet** (sprites in `Build_Release/scarlet-frames/`), the local co-op
+  logic and the **artwork** in `artwork/` were created by Codex (OpenAI) for
+  this project.
+- **Code** by Codex and Claude Code (Anthropic), directed by the project
+  owner.
+- **Voices**: Scarlet's lines and Claw's new lines were generated with
+  ElevenLabs (Creator plan) by the project owner. Claw's new lines use a
+  voice cloned from the original game. Both are fan work. If a rights holder
+  objects, the files will be taken down.
+- *Captain Claw* and its data belong to their rights holders. The original
+  game data is not included here.
+
+Below is the README of the Miyoo Mini fork this project started from.
 
 ---
 
