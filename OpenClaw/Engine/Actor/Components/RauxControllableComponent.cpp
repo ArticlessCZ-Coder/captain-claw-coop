@@ -181,12 +181,14 @@ RauxControllableComponent::RauxControllableComponent()
     m_pHealthComponent(NULL)
 {
     IEventMgr::Get()->VAddListener(MakeDelegate(this, &RauxControllableComponent::ClawDiedDelegate), EventData_Claw_Died::sk_EventType);
+    IEventMgr::Get()->VAddListener(MakeDelegate(this, &RauxControllableComponent::BossFightEndedDelegate), EventData_Boss_Fight_Ended::sk_EventType);
 }
 
 RauxControllableComponent::~RauxControllableComponent()
 {
     if (Coop().IsPartner(m_PartnerId)) Coop().ResetLevel();
     IEventMgr::Get()->VRemoveListener(MakeDelegate(this, &RauxControllableComponent::ClawDiedDelegate), EventData_Claw_Died::sk_EventType);
+    IEventMgr::Get()->VRemoveListener(MakeDelegate(this, &RauxControllableComponent::BossFightEndedDelegate), EventData_Boss_Fight_Ended::sk_EventType);
 }
 
 bool RauxControllableComponent::VInitDelegate(TiXmlElement* pData)
@@ -505,10 +507,13 @@ void RauxControllableComponent::UpdateCoop(uint32 msDiff)
     {
         team.initialSpawn = false;
         team.regroup = true;
-        ScarletVoice::Say(ScarletVoice::Line_CoopLevelStart, 100, 800);
+        // A conversation when one is recorded, her own line otherwise.
+        if (!ScarletVoice::Converse(ScarletVoice::Duo_LevelStart, ScarletVoice::Speaker_Any, 100, 800))
+            ScarletVoice::Say(ScarletVoice::Line_CoopLevelStart, 100, 800);
     }
 
     const bool dead = m_State == RauxState_Dying;
+    UpdateConversations(msDiff, claw.get());
 
     // A cut (level start, warp, Claw's death, boss intro): straight to his
     // side once he stands, bubble or not.
@@ -854,7 +859,9 @@ void RauxControllableComponent::ReadInput(uint32 msDiff)
         else if ((m_IdleMs += msDiff) > g_pApp->GetGlobalOptions()->idleSoundQuoteIntervalMs)
         {
             m_IdleMs = 0;
-            ScarletVoice::Say(ScarletVoice::Line_Idle);
+            // Every other time in co-op she gets Claw talking instead.
+            if (!ScarletVoice::Converse(ScarletVoice::Duo_IdleBanter, ScarletVoice::Speaker_Scarlet, 50))
+                ScarletVoice::Say(ScarletVoice::Line_Idle);
         }
     }
 
@@ -1328,6 +1335,7 @@ void RauxControllableComponent::VOnHealthBelowZero(DamageType damageType, int so
         Coop().health = 0;
         Coop().reviveMs = 2500;
         m_pHealthComponent->SetInvulnerable(true);
+        ScarletVoice::CancelConversation();
         LOG("[COOP] Scarlet down");
         return;
     }
@@ -1356,6 +1364,48 @@ void RauxControllableComponent::SendHealthToHud()
 // Rounds
 //---------------------------------------------------------------------------------------------------------------------
 
+void RauxControllableComponent::BossFightEndedDelegate(IEventDataPtr pEvent)
+{
+    shared_ptr<EventData_Boss_Fight_Ended> pEnded = static_pointer_cast<EventData_Boss_Fight_Ended>(pEvent);
+    // After the boss's own death sound.
+    if (Coop().enabled && Coop().IsPartner(m_pOwner->GetGUID()) && pEnded->GetIsBossDead())
+        ScarletVoice::Converse(ScarletVoice::Duo_BossDown, ScarletVoice::Speaker_Any, 100, 1200);
+}
+
+void RauxControllableComponent::UpdateConversations(uint32 msDiff, Actor* pClaw)
+{
+    if (m_ScarletFrames.empty()) return;
+
+    // partner_low: whoever is still fine opens. Only on the way down, and
+    // not for a death (health 0 or less is handled by the death lines).
+    const int low = ScarletVoice::LOW_HEALTH;
+    auto pClawHealth = MakeStrongPtr(pClaw->GetComponent<HealthComponent>());
+    const int clawHealth = pClawHealth ? pClawHealth->GetHealth() : -1;
+    const int health = m_pHealthComponent->GetHealth();
+    if (m_LastClawHealth >= low && clawHealth > 0 && clawHealth < low)
+        ScarletVoice::Converse(ScarletVoice::Duo_PartnerLow, ScarletVoice::Speaker_Scarlet);
+    else if (m_LastHealth >= low && health > 0 && health < low && m_State != RauxState_Dying)
+        ScarletVoice::Converse(ScarletVoice::Duo_PartnerLow, ScarletVoice::Speaker_Claw);
+    m_LastClawHealth = clawHealth;
+    m_LastHealth = health;
+
+    // personal_space: both hanging on ropes or climbing ladders this close
+    // for a second. Said once until they part.
+    const int SHARED_CLIMB_MS = 1000;
+    const double SHARED_CLIMB_DX = 64, SHARED_CLIMB_DY = 160;
+    auto pClawControl = MakeStrongPtr(pClaw->GetComponent<ClawControllableComponent>());
+    const bool clawClimbs = (pClawControl && pClawControl->IsHoldingRope()) || pClaw->GetPhysicsComponent()->IsClimbing();
+    const bool climbs = m_OnRope || IsClimbing();
+    const Point delta = pClaw->GetPositionComponent()->GetPosition() - m_pPositionComponent->GetPosition();
+    if (!clawClimbs || !climbs || std::abs(delta.x) > SHARED_CLIMB_DX || std::abs(delta.y) > SHARED_CLIMB_DY)
+        m_SharedClimbMs = 0;
+    else if (m_SharedClimbMs >= 0 && (m_SharedClimbMs += (int)msDiff) >= SHARED_CLIMB_MS)
+    {
+        ScarletVoice::Converse(ScarletVoice::Duo_PersonalSpace);
+        m_SharedClimbMs = -1;
+    }
+}
+
 void RauxControllableComponent::ClawDiedDelegate(IEventDataPtr pEvent)
 {
     if (Coop().enabled)
@@ -1363,8 +1413,10 @@ void RauxControllableComponent::ClawDiedDelegate(IEventDataPtr pEvent)
         // ClawGameLogic queues the actual checkpoint teleport after this event.
         Coop().regroup = true;
         Coop().bossIntro = false;
-        // After Claw's own death cry.
-        ScarletVoice::Say(ScarletVoice::Line_CoopClawDown, 100, 900);
+        // After Claw's own death cry, unless the claw_fell conversation
+        // (started when he hit the death tile) already covers it.
+        if (!ScarletVoice::InConversation())
+            ScarletVoice::Say(ScarletVoice::Line_CoopClawDown, 100, 900);
         return;
     }
     // The game puts Claw back at his spawn point with full health on its own;

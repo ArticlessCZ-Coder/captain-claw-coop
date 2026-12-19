@@ -357,7 +357,7 @@ zapisují do logu.
 | `SoundTriggerComponent.cpp`, `LocalAmbientSoundComponent.cpp`, `BossStagerTriggerComponent.cpp` | Zvukové triggery a spouštěč bosse reagují jen na Clawa, aby se hlášky a intro nespouštěly dvakrát. |
 | `PhysicsContactListener.cpp` | Rozpadající se kolíky (crumbling pegs) berou Scarlet jako Clawa. |
 | `ClawPhysics.cpp` | Druhý hráč nekoliduje s neviditelnými kontrolery (`InvisibleController`), ani po změně velikosti. |
-| `Engine/GameApp/ScarletVoice.*` | Hlášky Scarlet: hledání souborů, výběr, přehrávání. Napojení je popsané v SCARLET_HLASKY.md. |
+| `Engine/GameApp/ScarletVoice.*` | Hlášky Scarlet: hledání souborů, výběr, přehrávání. Napojení je popsané v SCARLET_HLASKY.md. Rozhovory Clawa a Scarlet (`Converse`) popisuje DIALOGY_PRAVIDLA.md. |
 | `Resource/Loaders/WavLoader.cpp` | Cesta bez úvodního `/` se načte jako WAV z disku (hlášky Scarlet). |
 | `Util/Gamepad.*` | Tlačítka LB (`bNextWeapon`) a Back (`bRegroup`, spouští bublinu). `PumpMenuKeys`: ovládání menu gamepadem. |
 | `UserInterface/HumanView.h` | `IsIngameMenuVisible()` pro ovládání menu gamepadem. |
@@ -414,6 +414,11 @@ přiletí v bublině. V logu se objeví `bubble (off-screen)` a `bubble popped`.
   ne data hry. Jsou v `.gitignore` a zůstávají jen lokálně.
 
 ## Historie změn
+
+- **2026-12-19:** Claw a Scarlet spolu mluví: 31 krátkých rozhovorů
+  (začátek a konec levelu, nečinnost, pád, boss, záchrana, ukradené
+  zabití, týmový útok, málo zdraví, společné lano). Texty v DIALOGY.md,
+  pravidla v DIALOGY_PRAVIDLA.md.
 
 - **2026-12-19:** Single Player nabízí výběr Clawa nebo Scarlet před novou
   hrou i načtením pozice. Postup zůstává společný pro obě sólo postavy.

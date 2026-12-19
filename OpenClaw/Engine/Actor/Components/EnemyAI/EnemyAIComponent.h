@@ -64,6 +64,14 @@ private:
     bool m_bInitialized;
     bool m_bDead;
 
+    // Co-op conversations about fights (DIALOGY_PRAVIDLA.md): when each
+    // player (0 Claw, 1 Scarlet) last hurt this enemy, 0 for never, and
+    // whether the combo exchange was already started for it.
+    uint32 m_LastPlayerHitMs[2] = { 0, 0 };
+    bool m_bComboNoted = false;
+    void NoteCoopHit(int sourceActorId);
+    void NoteCoopKill(int sourceActorId, Actor* pTarget);
+
     // A killed enemy is thrown clear on a ballistic arc, the way the 1997 game
     // does it: up and away from Claw through half an ellipse, then down and off
     // the bottom of the screen still travelling the same way. Its physics body

@@ -584,7 +584,9 @@ bool EndLevelPickupComponent::VOnApply(Actor* pActorWhoPickedThis)
 
     shared_ptr<EventData_Finished_Level> pEvent(new EventData_Finished_Level());
     IEventMgr::Get()->VQueueEvent(pEvent);
-    if (Coop().enabled) ScarletVoice::Say(ScarletVoice::Line_CoopLevelEnd, 100, 500);
+    // A conversation when one is recorded, her own line otherwise.
+    if (Coop().enabled && !ScarletVoice::Converse(ScarletVoice::Duo_LevelEnd, ScarletVoice::Speaker_Any, 100, 500))
+        ScarletVoice::Say(ScarletVoice::Line_CoopLevelEnd, 100, 500);
 
     // Play sound here
     assert(!m_PickupSound.empty());

@@ -184,9 +184,69 @@ void EnemyAIComponent::VUpdate(uint32 msDiff)
     }
 }
 
+namespace
+{
+    // 0 for Claw, 1 for Scarlet, -1 for anyone else (hazards, other enemies).
+    int CoopPlayerIndex(int actorId)
+    {
+        if (!Coop().enabled || actorId == INVALID_ACTOR_ID) return -1;
+        if ((uint32)actorId == Coop().claw) return 0;
+        if (Coop().IsPartner((uint32)actorId)) return 1;
+        return -1;
+    }
+    ScarletVoice::Speaker SpeakerOf(int player)
+    {
+        return player == 0 ? ScarletVoice::Speaker_Claw : ScarletVoice::Speaker_Scarlet;
+    }
+}
+
+// Both players hurting one enemy within COMBO_MS is a combo, once per enemy.
+void EnemyAIComponent::NoteCoopHit(int sourceActorId)
+{
+    const int player = CoopPlayerIndex(sourceActorId);
+    if (player < 0) return;
+    const uint32 now = SDL_GetTicks();
+    const uint32 other = m_LastPlayerHitMs[1 - player];
+    if (!m_bComboNoted && other != 0 && now - other <= ScarletVoice::COMBO_MS)
+    {
+        m_bComboNoted = true;
+        ScarletVoice::Converse(ScarletVoice::Duo_Combo);
+    }
+    m_LastPlayerHitMs[player] = now ? now : 1;
+}
+
+// pTarget: who this enemy was attacking when it died, or null. Killing an
+// enemy that was attacking the partner is a rescue; finishing one the
+// partner hit within KILL_STEAL_MS is a stolen kill, and the robbed one
+// complains first.
+void EnemyAIComponent::NoteCoopKill(int sourceActorId, Actor* pTarget)
+{
+    const int killer = CoopPlayerIndex(sourceActorId);
+    if (killer < 0) return;
+    const int other = 1 - killer;
+    if (pTarget && CoopPlayerIndex((int)pTarget->GetGUID()) == other)
+    {
+        ScarletVoice::Converse(ScarletVoice::Duo_Saved, SpeakerOf(killer), 100, 300);
+        return;
+    }
+    const uint32 otherHit = m_LastPlayerHitMs[other];
+    if (otherHit != 0 && SDL_GetTicks() - otherHit <= ScarletVoice::KILL_STEAL_MS)
+        ScarletVoice::Converse(ScarletVoice::Duo_KillSteal, SpeakerOf(other), 50, 300);
+}
+
 void EnemyAIComponent::VOnHealthBelowZero(DamageType damageType, int sourceActorId)
 {
     m_bDead = true;
+    // Who it was attacking, read before its states are left below.
+    Actor* pAttackTarget = nullptr;
+    if (Coop().enabled)
+    {
+        for (const auto& stateIter : m_StateMap)
+        {
+            auto pAttack = dynamic_cast<BaseAttackAIStateComponent*>(stateIter.second);
+            if (pAttack && pAttack->IsActive()) pAttackTarget = pAttack->FindClosestHostileActor();
+        }
+    }
     for (const auto &stateComponentIter : m_StateMap)
     {
         if (stateComponentIter.second->IsActive())
@@ -224,6 +284,11 @@ void EnemyAIComponent::VOnHealthBelowZero(DamageType damageType, int sourceActor
 
     if (pKiller != nullptr)
     {
+        // A conversation about the kill goes first. While it runs
+        // ScarletVoice::IsSpeaking() is true, so the kill lines below (Claw's
+        // in OnClawKilledEnemy, Scarlet's here) stay quiet instead of
+        // stepping on it.
+        NoteCoopKill(sourceActorId, pAttackTarget);
         shared_ptr<ClawControllableComponent> pClaw = MakeStrongPtr(pKiller->GetComponent<ClawControllableComponent>());
         if (pClaw)
         {
@@ -252,6 +317,7 @@ void EnemyAIComponent::VOnHealthChanged(int32 oldHealth, int32 newHealth, Damage
     {
         ActorTemplates::CreateSingleAnimation(impactPoint, AnimationType_RedHitPoint);
         Util::PlayRandomHitSound();
+        NoteCoopHit(sourceActorId);
     }
 }
 

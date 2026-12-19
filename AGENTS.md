@@ -20,6 +20,8 @@ zprávy jsou anglicky, jako ve zbytku repa.
 | [SCARLET_ANIMACE.md](SCARLET_ANIMACE.md) | Časování Clawových animací a jak na ně Scarlet navazuje |
 | [SCARLET_HLASKY.md](SCARLET_HLASKY.md) | Hlášky Scarlet: texty, názvy souborů, převod, kdy je hra pouští |
 | [ONLINE.md](ONLINE.md) | Online co-op, aktuální stav předání mezi agenty, další krok, testy a provoz |
+| [DIALOGY.md](DIALOGY.md) | Rozhovory Clawa a Scarlet: anglické texty a názvy souborů k nahrání |
+| [DIALOGY_PRAVIDLA.md](DIALOGY_PRAVIDLA.md) | Kdy a v jakém pořadí hra rozhovory pouští |
 | [MIYOO_PORT.md](MIYOO_PORT.md) | Změny zděděné z forku pro Miyoo Mini |
 | `build_win.sh` | Sestavení na Windows (VS Build Tools 2026, 32 bit) |
 | `test-coop.ps1` | Smoke test co-opu přes levely 1–11 |

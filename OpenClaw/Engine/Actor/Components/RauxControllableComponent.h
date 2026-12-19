@@ -101,6 +101,11 @@ private:
     void SendHealthToHud();
 
     void ClawDiedDelegate(IEventDataPtr pEvent);
+    // A beaten boss starts a conversation (DIALOGY_PRAVIDLA.md, boss_down).
+    void BossFightEndedDelegate(IEventDataPtr pEvent);
+    // Co-op conversations that come from watching both players each frame:
+    // partner_low and personal_space (DIALOGY_PRAVIDLA.md).
+    void UpdateConversations(uint32 msDiff, Actor* pClaw);
     void ResetRound();
 
     void UpdateScarlet(uint32 msDiff);
@@ -137,6 +142,13 @@ private:
     uint32 m_BubbleMs = 0;
     // How long the pad has been left alone, for Scarlet's idle line.
     uint32 m_IdleMs = 0;
+    // Health of each player at the last frame, -1 before the first one, so
+    // partner_low starts when health crosses ScarletVoice::LOW_HEALTH.
+    int m_LastClawHealth = -1;
+    int m_LastHealth = -1;
+    // How long both have been on one rope or ladder; -1 once personal_space
+    // has been said, until they part.
+    int m_SharedClimbMs = 0;
 
     // Mario-style vertical lock: the height each player last stood at. The
     // camera follows that, not every jump, and only moves up when a player
