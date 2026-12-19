@@ -2,6 +2,9 @@
 #include "ActorSceneNode.h"
 #include "../Actor/Components/RenderComponent.h"
 #include "../Graphics2D/Image.h"
+#include "../GameApp/Coop.h"
+#include <SDL2/SDL2_gfxPrimitives.h>
+#include <cmath>
 
 SDL2ActorSceneNode::SDL2ActorSceneNode(const uint32 actorId,
     BaseRenderComponent* pRenderComponent,
@@ -77,4 +80,20 @@ void SDL2ActorSceneNode::VRender(Scene* pScene)
     SDL_Renderer* renderer = pScene->GetRenderer();
     SDL_RenderCopyEx(renderer, actorImage->GetTexture(), NULL, &renderRect, arc->GetPoseAngle(), NULL,
         arc->IsMirrored() ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+
+    // Co-op: Scarlet floating back to Claw is drawn inside a bubble
+    // (COOP.md, "Bublina"). Drawn here, in the same view coordinates as her
+    // sprite, so it moves with her exactly. It pulses gently to read as alive.
+    const auto& team = Coop();
+    if (team.bubble && m_Properties.GetActorId() == team.scarlet)
+    {
+        const int cx = (int)m_Properties.GetPosition().x - cameraRect.x;
+        const int cy = (int)m_Properties.GetPosition().y - cameraRect.y - 6;
+        const int radius = 54 + (int)(2.0 * sin(SDL_GetTicks() / 180.0));
+        filledCircleRGBA(renderer, cx, cy, radius, 150, 215, 255, 45);
+        aacircleRGBA(renderer, cx, cy, radius, 205, 240, 255, 210);
+        aacircleRGBA(renderer, cx, cy, radius - 1, 150, 215, 255, 140);
+        // The highlight that makes a circle read as a bubble.
+        filledCircleRGBA(renderer, cx - radius / 3, cy - radius / 2 + 4, 7, 255, 255, 255, 150);
+    }
 }

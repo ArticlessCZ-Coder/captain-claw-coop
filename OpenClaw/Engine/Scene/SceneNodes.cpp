@@ -441,13 +441,44 @@ void CameraNode::SetViewPosition(Scene* pScene)
         // Center camera
         Point scale = g_pApp->GetScale();
         const auto& team = Coop();
-        if (team.ready && team.health > 0 && !team.bossIntro &&
+        if (team.ready && team.cameraFocusValid &&
             m_pTarget->VGetProperties()->GetActorId() == team.claw)
         {
-            Point d = team.position - targetPos;
-            // Do not drag the view across the map on a warp or respawn.
-            if (fabs(d.x) < m_Width * 0.9 / scale.x && fabs(d.y) < m_Height * 0.85 / scale.y)
-                targetPos = targetPos + Point(d.x * 0.5, d.y * 0.5);
+            // Co-op: the logic says where the shared view belongs
+            // (RauxControllableComponent::UpdateCameraFocus); here it is only
+            // eased there, so a jump, a bubble pop or Scarlet joining the
+            // frame never jerks the picture.
+            const uint32 now = SDL_GetTicks();
+            uint32 dt = m_bCoopCenterValid ? now - m_CoopLastTicks : 0;
+            if (dt > 100) dt = 100; // a pause or a hitch is not a reason to jump
+            m_CoopLastTicks = now;
+
+            const Point d = team.cameraFocus - m_CoopCenter;
+            // A warp, respawn or level start moves the focus by most of a
+            // screen: cut, the way the single-player camera does.
+            const bool cut = !m_bCoopCenterValid ||
+                fabs(d.x) > m_Width * 0.9 / scale.x || fabs(d.y) > m_Height * 0.9 / scale.y;
+            if (cut)
+            {
+                m_CoopCenter = team.cameraFocus;
+            }
+            else
+            {
+                // Exponential easing; the time constants (ms) are how long the
+                // view takes to cover about two thirds of the way. Vertical is
+                // slower: the floor lock already keeps it calm.
+                const double COOP_CAMERA_EASE_X_MS = 90.0;
+                const double COOP_CAMERA_EASE_Y_MS = 140.0;
+                const double kx = 1.0 - exp(-(double)dt / COOP_CAMERA_EASE_X_MS);
+                const double ky = 1.0 - exp(-(double)dt / COOP_CAMERA_EASE_Y_MS);
+                m_CoopCenter = Point(m_CoopCenter.x + d.x * kx, m_CoopCenter.y + d.y * ky);
+            }
+            m_bCoopCenterValid = true;
+            targetPos = m_CoopCenter;
+        }
+        else
+        {
+            m_bCoopCenterValid = false;
         }
         Point cameraPos = targetPos - Point((m_Width / 2) / scale.x, (m_Height / 2) / scale.y);
         VSetPosition(cameraPos);

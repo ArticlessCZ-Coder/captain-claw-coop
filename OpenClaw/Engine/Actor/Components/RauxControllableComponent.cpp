@@ -13,6 +13,8 @@
 #include "../../GameApp/PvP.h"
 #include "../../GameApp/Coop.h"
 #include "../../Util/Gamepad.h"
+#include "../../UserInterface/HumanView.h"
+#include "../../Scene/SceneNodes.h"
 
 const char* RauxControllableComponent::g_Name = "RauxControllableComponent";
 
@@ -77,6 +79,50 @@ namespace
 
     const char* RAUX_DEATH_SOUND = "/LEVEL2/SOUNDS/RAUX/00840005.WAV";
     const char* RAUX_BLOCK_SOUND = "/LEVEL2/SOUNDS/RAUX/BLOCK1.WAV";
+
+    //-----------------------------------------------------------------------------------------------------------------
+    // Co-op camera and bubble (COOP.md, "Kamera" and "Bublina"). The rules
+    // follow the co-op cameras of modern 2D Mario games: one shared view,
+    // the leader is never pushed out of it, the view holds its height while
+    // players jump, and a player who drops out of it is carried back in a
+    // bubble instead of dying or being teleported out of sight.
+    //-----------------------------------------------------------------------------------------------------------------
+
+    // Claw stays at least this far inside the edges of the view (world px),
+    // however far away Scarlet is. Both players fit while they are less than
+    // about a screen width minus twice this apart.
+    const double LEADER_MARGIN_X = 96;
+    const double LEADER_MARGIN_Y = 80;
+
+    // How far above the floor a player last stood (as a share of the screen
+    // height) the camera lets them climb or jump before it follows upwards.
+    const double FLOOR_LOCK_BAND = 0.22;
+
+    // Scarlet may sit this far beyond the view's edge (part of her sprite
+    // still shows) before she counts as off-screen.
+    const int OFFSCREEN_TOLERANCE_X = 24;
+    const int OFFSCREEN_TOLERANCE_Y = 48;
+    // Off-screen this long and she goes into a bubble. A second is enough to
+    // forgive a jump that peeks above the view, not long enough to stall.
+    const uint32 OFFSCREEN_BUBBLE_MS = 1000;
+
+    // A bubble starts this far inside the view, so it is seen arriving.
+    const int BUBBLE_ENTRY_INSET = 48;
+    // Speed toward Claw (px per ms): a base plus a share of the distance, so
+    // a long trip takes about as long as a short one.
+    const double BUBBLE_BASE_SPEED = 0.22;
+    const double BUBBLE_DISTANCE_SPEED = 0.003;
+    // While Claw is in the air the bubble hovers behind him and above.
+    const double BUBBLE_HOVER_X = 56;
+    const double BUBBLE_HOVER_Y = -70;
+    // The bubble lasts at least this long and pops within this distance of
+    // the spot beside Claw.
+    const uint32 BUBBLE_MIN_MS = 600;
+    const double BUBBLE_POP_DISTANCE = 20;
+    // Protection after a pop, so she does not land in a hit.
+    const int BUBBLE_POP_INVULNERABILITY_MS = 1000;
+    // How see-through Scarlet is inside the bubble (0-255).
+    const int BUBBLE_ALPHA = 190;
 }
 
 RauxControllableComponent::RauxControllableComponent()
@@ -213,47 +259,20 @@ void RauxControllableComponent::Rejoin(const Point& position, bool revive)
     LOG(std::string("[COOP] Scarlet ") + (revive ? "revived" : "regrouped") + " at " + Coop().position.ToString());
 }
 
-void RauxControllableComponent::UpdateCoop(uint32 msDiff)
+// A spot on Claw's own floor where Scarlet can stand: no wall between them
+// and solid ground under all of her feet. Prefers the side she comes from.
+// Falls back to the exact leader position on a narrow lip instead of
+// guessing across a gap.
+Point RauxControllableComponent::FindSpotBeside(const Point& leader, int preferSide)
 {
-    auto& team = Coop();
-    if (!team.ready) return;
-    if (m_InvulnerableMs > 0 || m_State == RauxState_Dying) m_pHealthComponent->SetInvulnerable(true);
-    team.position = m_pPositionComponent->GetPosition();
-    if (team.reviveMs > 0)
+    auto physics = g_pApp->GetGameLogic()->VGetGamePhysics();
+    const uint32 mask = CollisionFlag_Solid | CollisionFlag_Ground | CollisionFlag_All;
+    for (int distance : {68, 48, 96})
     {
-        team.reviveMs -= (int)msDiff;
-        if (team.reviveMs < 0) team.reviveMs = 0;
-    }
-    auto claw = g_pApp->GetGameLogic()->GetClawActor();
-    if (!claw) return;
-    auto hp = MakeStrongPtr(claw->GetComponent<HealthComponent>());
-    if (!hp || hp->GetHealth() <= 0) return;
-    const Point target = claw->GetPositionComponent()->GetPosition();
-    if (team.initialSpawn && claw->GetPhysicsComponent()->IsOnGround())
-    {
-        team.initialSpawn = false;
-        team.regroup = true;
-    }
-    const Point delta = team.position - target;
-    const Point screen = g_pApp->GetWindowSizeScaled();
-    // Only regroup on solid footing, never onto the middle of a jump.
-    if (fabs(delta.x) > screen.x * 0.78 || fabs(delta.y) > screen.y * 0.72)
-        m_SeparatedMs += msDiff;
-    else m_SeparatedMs = 0;
-    const bool dead = m_State == RauxState_Dying;
-    if (team.reviveMs == 0 && (dead || team.regroup || m_SeparatedMs >= 500) &&
-        claw->GetPhysicsComponent()->IsOnGround())
-    {
-        // Prefer a neighbour on the same platform. Fall back to the exact
-        // leader position on a narrow lip instead of guessing across a gap.
-        Point spawn = target;
-        auto physics = g_pApp->GetGameLogic()->VGetGamePhysics();
-        const uint32 mask = CollisionFlag_Solid | CollisionFlag_Ground | CollisionFlag_All;
-        for (int offset : {-68, 68, -48, 48, -96, 96})
+        for (int side : {preferSide, -preferSide})
         {
-            const int side = offset < 0 ? -1 : 1;
-            Point candidate(target.x + offset, target.y);
-            if (physics->VRayCast(target, candidate + Point(20 * side, 0), mask).foundIntersection)
+            Point candidate(leader.x + side * distance, leader.y);
+            if (physics->VRayCast(leader, candidate + Point(20 * side, 0), mask).foundIntersection)
                 continue;
             bool safe = true;
             for (int x : {-16, 0, 16})
@@ -261,10 +280,219 @@ void RauxControllableComponent::UpdateCoop(uint32 msDiff)
                 auto floor = physics->VRayCast(candidate + Point(x, -44), candidate + Point(x, 76), mask);
                 if (!floor.foundIntersection || floor.deltaY < 91 || floor.deltaY > 115) safe = false;
             }
-            if (safe) { spawn = candidate; break; }
+            if (safe) return candidate;
         }
-        Rejoin(spawn, dead);
-        VOnDirectionChange(spawn.x <= target.x ? Direction_Right : Direction_Left);
+    }
+    return leader;
+}
+
+namespace
+{
+    double Clamp(double value, double low, double high)
+    {
+        return value < low ? low : (value > high ? high : value);
+    }
+}
+
+void RauxControllableComponent::UpdateCameraFocus(const Point& clawPos, bool clawSteady, bool clawAlive)
+{
+    auto& team = Coop();
+    if (!clawAlive)
+    {
+        // Claw's death and respawn: the original camera takes over.
+        team.cameraFocusValid = false;
+        m_bFloorsKnown = false;
+        return;
+    }
+
+    const Point screen = g_pApp->GetWindowSizeScaled();
+    const Point me = m_pPositionComponent->GetPosition();
+    const bool meSteady = m_pPhysicsComponent->IsOnGround() || m_OnRope || IsClimbing();
+    if (!m_bFloorsKnown)
+    {
+        m_ClawFloorY = clawPos.y;
+        m_ScarletFloorY = me.y;
+        m_bFloorsKnown = true;
+    }
+
+    // Floor lock: a player who stands (or hangs on a rope or ladder) sets
+    // the height. A jump changes nothing, a fall below it is followed at
+    // once, a climb is followed once it gets a band above.
+    const double band = screen.y * FLOOR_LOCK_BAND;
+    auto follow = [band](double& floorY, double y, bool steady)
+    {
+        if (steady || y > floorY) floorY = y;
+        else if (y < floorY - band) floorY = y + band;
+    };
+    follow(m_ClawFloorY, clawPos.y, clawSteady);
+    follow(m_ScarletFloorY, me.y, meSteady);
+
+    // Scarlet only pulls the view while she plays: not in a bubble, not
+    // while down, not during a boss intro (that camera belongs to Claw).
+    const bool withScarlet = !m_Bubble && m_State != RauxState_Dying && !team.bossIntro && team.health > 0;
+    Point focus(clawPos.x, m_ClawFloorY);
+    if (withScarlet)
+        focus = Point((clawPos.x + me.x) / 2, (m_ClawFloorY + m_ScarletFloorY) / 2);
+
+    // The leader is never pushed out of the view: past this point Scarlet
+    // is the one who leaves it, and gets carried back in a bubble.
+    const double maxX = screen.x / 2 - LEADER_MARGIN_X;
+    const double maxY = screen.y / 2 - LEADER_MARGIN_Y;
+    focus.x = Clamp(focus.x, clawPos.x - maxX, clawPos.x + maxX);
+    focus.y = Clamp(focus.y, clawPos.y - maxY, clawPos.y + maxY);
+
+    team.cameraFocus = focus;
+    team.cameraFocusValid = true;
+}
+
+void RauxControllableComponent::StartBubble(const char* reason, bool revive)
+{
+    if (m_Bubble) return;
+    auto& team = Coop();
+
+    VDetachFromRope();
+    m_State = RauxState_Jumping;
+    m_Ducked = m_DownHeld = m_Flipping = false;
+    m_LookMs = m_LandingMs = m_SeparatedMs = 0;
+    team.charging = false;
+    m_pPhysicsComponent->SetCurrentSpeed(Point(0, 0));
+    m_pPhysicsComponent->SetVelocity(Point(0, 0));
+    // An inactive Box2D body has no contacts at all: no walls, no enemies,
+    // no pickups, no death tiles. Teleports still move it.
+    g_pApp->GetGameLogic()->VGetGamePhysics()->VDeactivate(m_pOwner->GetGUID());
+
+    // Enter from the edge of the view, so the trip is seen.
+    Point start = m_pPositionComponent->GetPosition();
+    if (auto pHumanView = g_pApp->GetHumanView())
+    {
+        if (auto pCamera = pHumanView->GetCamera())
+        {
+            const SDL_Rect view = pCamera->GetCameraRect();
+            start.x = Clamp(start.x, view.x + BUBBLE_ENTRY_INSET, view.x + view.w - BUBBLE_ENTRY_INSET);
+            start.y = Clamp(start.y, view.y + BUBBLE_ENTRY_INSET, view.y + view.h - BUBBLE_ENTRY_INSET);
+        }
+    }
+    IEventMgr::Get()->VTriggerEvent(IEventDataPtr(new EventData_Teleport_Actor(m_pOwner->GetGUID(), start)));
+
+    if (revive) m_pHealthComponent->SetMaxHealth();
+    m_pHealthComponent->SetInvulnerable(true);
+    m_pRenderComponent->SetAlpha(BUBBLE_ALPHA);
+    m_Bubble = team.bubble = true;
+    m_BubbleMs = 0;
+    SendHealthToHud();
+    LOG(std::string("[COOP] Scarlet bubble (") + reason + ") at " + start.ToString());
+}
+
+void RauxControllableComponent::UpdateBubble(uint32 msDiff, const Point& clawPos, bool clawGrounded)
+{
+    m_BubbleMs += msDiff;
+    const Point pos = m_pPositionComponent->GetPosition();
+    const int side = pos.x < clawPos.x ? -1 : 1;
+
+    // Hover by Claw while he is in the air; once he stands, head for a spot
+    // beside him and pop there.
+    const Point goal = clawGrounded ? FindSpotBeside(clawPos, side) :
+        Point(clawPos.x + side * BUBBLE_HOVER_X, clawPos.y + BUBBLE_HOVER_Y);
+    const Point d = goal - pos;
+    const double dist = sqrt(d.x * d.x + d.y * d.y);
+    if (clawGrounded && m_BubbleMs >= BUBBLE_MIN_MS && dist <= BUBBLE_POP_DISTANCE)
+    {
+        EndBubble(goal);
+        return;
+    }
+    if (dist > 0.5)
+    {
+        double step = (BUBBLE_BASE_SPEED + dist * BUBBLE_DISTANCE_SPEED) * msDiff;
+        if (step > dist) step = dist;
+        const Point next(pos.x + d.x * step / dist, pos.y + d.y * step / dist);
+        IEventMgr::Get()->VTriggerEvent(IEventDataPtr(new EventData_Teleport_Actor(m_pOwner->GetGUID(), next)));
+    }
+    VOnDirectionChange(clawPos.x >= pos.x ? Direction_Right : Direction_Left);
+}
+
+void RauxControllableComponent::EndBubble(const Point& spot)
+{
+    g_pApp->GetGameLogic()->VGetGamePhysics()->VActivate(m_pOwner->GetGUID());
+    m_Bubble = Coop().bubble = false;
+    m_pRenderComponent->SetAlpha(255);
+    Rejoin(spot, false);
+    m_pHealthComponent->SetInvulnerable(true);
+    m_InvulnerableMs = BUBBLE_POP_INVULNERABILITY_MS;
+    Point at = spot; // Point::ToString is not const
+    LOG("[COOP] Scarlet bubble popped at " + at.ToString());
+}
+
+void RauxControllableComponent::UpdateCoop(uint32 msDiff)
+{
+    auto& team = Coop();
+    if (!team.ready) return;
+    if (m_InvulnerableMs > 0 || m_State == RauxState_Dying || m_Bubble) m_pHealthComponent->SetInvulnerable(true);
+    team.position = m_pPositionComponent->GetPosition();
+    if (team.reviveMs > 0)
+    {
+        team.reviveMs -= (int)msDiff;
+        if (team.reviveMs < 0) team.reviveMs = 0;
+    }
+    auto claw = g_pApp->GetGameLogic()->GetClawActor();
+    if (!claw)
+    {
+        team.cameraFocusValid = false;
+        return;
+    }
+    auto hp = MakeStrongPtr(claw->GetComponent<HealthComponent>());
+    const bool clawAlive = hp && hp->GetHealth() > 0;
+    const Point target = claw->GetPositionComponent()->GetPosition();
+    auto clawPhysics = claw->GetPhysicsComponent();
+    const bool clawGrounded = clawPhysics->IsOnGround();
+    UpdateCameraFocus(target, clawGrounded || clawPhysics->IsClimbing(), clawAlive);
+    // While Claw dies and respawns the game moves him; everything waits.
+    if (!clawAlive) return;
+
+    if (team.initialSpawn && clawGrounded)
+    {
+        team.initialSpawn = false;
+        team.regroup = true;
+    }
+
+    const bool dead = m_State == RauxState_Dying;
+
+    // A cut (level start, warp, Claw's death, boss intro): straight to his
+    // side once he stands, bubble or not.
+    if (team.regroup && team.reviveMs == 0 && clawGrounded)
+    {
+        const Point spot = FindSpotBeside(target, -1);
+        if (m_Bubble) EndBubble(spot);
+        else Rejoin(spot, dead);
+        VOnDirectionChange(spot.x <= target.x ? Direction_Right : Direction_Left);
+        return;
+    }
+
+    // Down: once the revive delay is over she comes back in a bubble.
+    if (dead)
+    {
+        if (team.reviveMs == 0) StartBubble("revive", true);
+        return;
+    }
+
+    if (m_Bubble)
+    {
+        UpdateBubble(msDiff, target, clawGrounded);
+        return;
+    }
+
+    // Left behind outside the shared view for too long: bubble.
+    if (auto pHumanView = g_pApp->GetHumanView())
+    {
+        if (auto pCamera = pHumanView->GetCamera())
+        {
+            const SDL_Rect view = pCamera->GetCameraRect();
+            const Point& p = team.position;
+            const bool outside =
+                p.x < view.x - OFFSCREEN_TOLERANCE_X || p.x > view.x + view.w + OFFSCREEN_TOLERANCE_X ||
+                p.y < view.y - OFFSCREEN_TOLERANCE_Y || p.y > view.y + view.h + OFFSCREEN_TOLERANCE_Y;
+            m_SeparatedMs = outside ? m_SeparatedMs + msDiff : 0;
+            if (m_SeparatedMs >= OFFSCREEN_BUBBLE_MS) StartBubble("off-screen", false);
+        }
     }
 }
 
@@ -388,6 +616,8 @@ void RauxControllableComponent::UpdateScarlet(uint32 msDiff)
         frame = m_LandingMs > 300 ? 52 : 53;
         m_LandingMs = msDiff >= m_LandingMs ? 0 : m_LandingMs - msDiff;
     }
+    // In the bubble: the top of the jump, swaying between its two frames.
+    if (m_Bubble) frame = (m_BubbleMs / 240) % 2 ? 57 : 56;
     else m_LandingMs = 0;
     // Keep spinning across the apex. Attacks and hits interrupt the flip.
     if (m_State != RauxState_Jumping && m_State != RauxState_Falling) m_Flipping = false;
@@ -527,8 +757,15 @@ void RauxControllableComponent::ReadInput(uint32 msDiff)
     if (Coop().enabled)
     {
         Coop().connected = pad.bConnected;
-        if (pad.bRegroupPressed) Coop().regroup = true;
+        // Back: float to Claw in a bubble (COOP.md, "Bublina").
+        if (pad.bRegroupPressed && Coop().ready && !m_Bubble && m_State != RauxState_Dying)
+            StartBubble("button", false);
         if (Coop().bossIntro) pad = GamepadState();
+        if (m_Bubble)
+        {
+            m_pPhysicsComponent->SetCurrentSpeed(Point(0, 0));
+            return;
+        }
     }
 
     if (m_State == RauxState_Dying || m_State == RauxState_TakingDamage)
@@ -637,6 +874,9 @@ void RauxControllableComponent::VDetachFromRope()
 
 void RauxControllableComponent::VOnStartFalling()
 {
+    // Inside the bubble the body is switched off; contact changes it
+    // reports are not real falls or landings.
+    if (m_Bubble) return;
     if (m_State == RauxState_Attacking || m_State == RauxState_Dying || m_State == RauxState_TakingDamage)
     {
         return;
@@ -648,6 +888,9 @@ void RauxControllableComponent::VOnStartFalling()
 
 void RauxControllableComponent::VOnLandOnGround(float fromHeight)
 {
+    // Inside the bubble the body is switched off; contact changes it
+    // reports are not real falls or landings.
+    if (m_Bubble) return;
     if (m_State == RauxState_Dying || m_State == RauxState_TakingDamage)
     {
         return;
@@ -669,6 +912,9 @@ void RauxControllableComponent::VOnLandOnGround(float fromHeight)
 
 void RauxControllableComponent::VOnStartJumping()
 {
+    // Inside the bubble the body is switched off; contact changes it
+    // reports are not real falls or landings.
+    if (m_Bubble) return;
     if (m_State == RauxState_Attacking || m_State == RauxState_Dying || m_State == RauxState_TakingDamage)
     {
         return;
@@ -697,6 +943,9 @@ bool RauxControllableComponent::VOnDirectionChange(Direction direction)
 
 void RauxControllableComponent::VOnStopMoving()
 {
+    // Inside the bubble the body is switched off; contact changes it
+    // reports are not real falls or landings.
+    if (m_Bubble) return;
     if (m_State == RauxState_Attacking || m_State == RauxState_Blocking ||
         m_State == RauxState_Dying || m_State == RauxState_TakingDamage)
     {
@@ -709,6 +958,9 @@ void RauxControllableComponent::VOnStopMoving()
 
 void RauxControllableComponent::VOnRun()
 {
+    // Inside the bubble the body is switched off; contact changes it
+    // reports are not real falls or landings.
+    if (m_Bubble) return;
     if (m_State == RauxState_Attacking || m_State == RauxState_Blocking ||
         m_State == RauxState_Dying || m_State == RauxState_TakingDamage)
     {

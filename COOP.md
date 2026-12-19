@@ -49,7 +49,7 @@ střelba, stejně jako v původní hře.
 | Y | střelba aktuální zbraní. Dynamit se nabíjí držením. |
 | LB | přepnutí zbraně (pistole → magie → dynamit) |
 | B nebo RB | blok, s ↓ nízký blok |
-| Back | přivolání k Clawovi (regroup) |
+| Back | bublina: Scarlet odletí ke Clawovi (viz „Bublina“) |
 
 Poškození útoků na blízko (tabulka `GetMove` v `RauxControllableComponent.cpp`):
 
@@ -78,30 +78,101 @@ místo zásahu vystřelí projektil meče. S catnipem dává každý útok 100.
   dynamit jsou jedna společná hromádka.
 - **Power-upy.** Power-up sebraný Clawem dostane i Scarlet (catnip
   zrychlení, neviditelnost, nezranitelnost, meče).
-- **Smrt Scarlet.** Leží 2,5 s (`reviveMs`), pak se oživí u Clawa s plným
-  zdravím a 1,2 s nezranitelnosti. Životy se jí neodečítají.
+- **Smrt Scarlet.** Leží 2,5 s (`reviveMs`), pak se vrátí v bublině
+  s plným zdravím. Životy se jí neodečítají.
 - **Smrt Clawa** funguje jako v sólo hře (checkpoint, ztráta života).
   Scarlet se s ním přesune na checkpoint.
-- **Přivolání (regroup).** Scarlet se teleportuje vedle Clawa, když:
-  - je od něj dál než 78 % šířky nebo 72 % výšky obrazovky déle než 500 ms,
-  - hráč stiskne Back,
-  - Claw projde warpem (teleport s efektem přes obrazovku), zemře nebo
-    spustí intro bosse,
-  - na začátku levelu, jakmile Claw stojí na zemi.
+- **Okamžité přemístění (regroup).** Kde obraz stejně přeskočí, se Scarlet
+  objeví rovnou vedle Clawa, bez bubliny:
+  - na začátku levelu, jakmile Claw stojí na zemi,
+  - když Claw projde warpem (teleport s efektem přes obrazovku),
+  - když Claw zemře (po jeho respawnu na checkpointu),
+  - když Claw spustí intro bosse.
 
-  Teleport proběhne jen tehdy, když Claw stojí na pevné zemi. Hra zkouší
-  místa vedle něj v pořadí −68, +68, −48, +48, −96, +96 px. U každého
-  paprskem ověří, že mezi nimi není zeď a pod ním je podlaha. Když žádné
-  nevyhoví, postaví Scarlet přímo na Clawovu pozici.
+  Přemístění proběhne, až Claw stojí na pevné zemi. Místo vedle něj hledá
+  `FindSpotBeside`: zkouší vzdálenosti 68, 48 a 96 px, nejdřív na straně,
+  odkud Scarlet přichází. U každého místa paprskem ověří, že mezi nimi není
+  zeď a pod Scarlet je podlaha. Když žádné nevyhoví, postaví ji přímo na
+  Clawovu pozici.
 
-## Kamera a HUD
+## Kamera
 
-- **Kamera** míří doprostřed mezi Clawa a Scarlet (`CameraNode` v
-  `SceneNodes.cpp`). Nedělá to při intru bosse, když je Scarlet mrtvá, ani
-  když jsou od sebe skoro přes celou obrazovku. Tím se při warpu nebo
-  respawnu kamera netáhne přes celou mapu.
-- **HUD** (`HumanView.cpp`) má rámeček pro Scarlet:
-  - zdraví,
+Inspirace: co-op kamery nových 2D her Mario (New Super Mario Bros. Wonder a
+starší díly „New“). Od nich jsou převzaté čtyři zásady:
+
+1. **Jeden společný obraz.** Kamera míří doprostřed mezi Clawa a Scarlet.
+2. **Vedoucí nikdy nevypadne z obrazu.** Claw zůstane vždy aspoň 96 px od
+   bočních okrajů a 80 px od horního a dolního (`LEADER_MARGIN_X/Y`). Když
+   jsou hráči od sebe dál, než se vejde do obrazu, kamera drží Clawa a
+   z obrazu vypadne Scarlet. Claw je vedoucí kampaně: sbírá, ukládá
+   checkpointy, jeho smrt stojí život.
+3. **Výška se drží podlahy.** Kamera nesleduje každý skok. Pro každého
+   hráče si pamatuje výšku, kde naposledy stál (nebo visel na laně či
+   žebříku). Skok s výškou nehne. Pád pod ni kamera sleduje hned.
+   Výstup nad ni sleduje, až když je hráč víc než 22 % výšky obrazovky nad
+   ní (`FLOOR_LOCK_BAND`).
+4. **Kdo zůstane mimo obraz, vrátí se v bublině**, místo aby umřel nebo
+   se přenesl mimo dohled (viz další oddíl).
+
+Pohyb kamery je vyhlazený (`CameraNode::SetViewPosition` v
+`SceneNodes.cpp`). Vodorovně urazí asi dvě třetiny cesty k cíli za 90 ms,
+svisle za 140 ms. Když cíl skočí o víc než 90 % obrazovky (warp, respawn,
+začátek levelu), kamera přeskočí rovnou, stejně jako v sólo hře.
+
+Kam má kamera mířit, počítá `UpdateCameraFocus` v
+`RauxControllableComponent.cpp` a ukládá do `Coop().cameraFocus`.
+`CameraNode` jen plynule dojíždí. Scarlet kameru netahá, když je v bublině,
+leží mrtvá nebo běží intro bosse. Když Claw umírá, přebírá řízení původní
+kamera. Pohled nahoru a dolů a posun kamery při intru bosse fungují jako
+dřív, protože se přičítají zvlášť (`m_CameraOffset`).
+
+Proč chybí **oddálení (zoom)**, které mají starší „New“ Maria: engine kreslí
+celý obraz v jednom měřítku (`g_pApp->GetScale()`), včetně HUD a ořezu
+projektilů mimo obraz (`IntersectsWithPoint`). Zoom by znamenal přepsat
+vykreslování. Wonder se bez něj obejde a Scarlet ho nahrazuje bublina.
+
+## Bublina
+
+Scarlet se dostane do bubliny, když:
+
+- je mimo obraz déle než 1 s (`OFFSCREEN_BUBBLE_MS`). Mimo obraz je, když
+  je o víc než 24 px za bočním okrajem nebo 48 px za horním či dolním.
+  Vteřina odpustí skok, který vykoukne nad obraz.
+- hráč stiskne **Back**,
+- skončí její oživení po smrti (`reviveMs`). V tom případě dostane i plné
+  zdraví.
+
+V bublině:
+
+- její tělo v Box2D je vypnuté (`VDeactivate`). Nemá žádné kontakty: zdi,
+  nepřátele, předměty ani smrtící dlaždice.
+- je nezranitelná a ovladač nic nedělá,
+- vlétne do obrazu z jeho okraje (48 px dovnitř), aby byl let vidět,
+- letí ke Clawovi rychlostí 0,22 px/ms plus 0,3 % vzdálenosti za ms.
+  Dlouhá i krátká cesta tak trvají podobně dlouho.
+- dokud je Claw ve vzduchu, vznáší se za ním a nad ním (56 px vedle,
+  70 px výš),
+- je poloprůhledná a kolem ní se kreslí pulzující modrá koule s odleskem
+  (`SDL2ActorSceneNode::VRender`). V HUD je napsáno `SCARLET  BUBBLE`.
+
+Bublina praskne, když Claw stojí na zemi, trvá aspoň 600 ms a Scarlet je do
+20 px od místa vedle něj (`FindSpotBeside`). Pak:
+
+- se tělo zase zapne,
+- Scarlet stojí vedle Clawa,
+- dostane 1 s nezranitelnosti, aby nedopadla rovnou do rány.
+
+Když během bubliny přijde okamžité přemístění (warp, Clawova smrt), bublina
+praskne rovnou na novém místě.
+
+V logu: `[COOP] Scarlet bubble (off-screen|button|revive) at ...`, pak
+`[COOP] Scarlet regrouped at ...` a `[COOP] Scarlet bubble popped at ...`.
+
+## HUD
+
+HUD (`HumanView.cpp`) má rámeček pro Scarlet:
+
+  - zdraví, v bublině nápis `BUBBLE`,
   - odpočet oživení,
   - varování `PAD`, když gamepad není připojený,
   - aktuální zbraň a její munici.
@@ -121,8 +192,9 @@ zapisují do logu.
 | `Engine/GameApp/BaseGameApp.cpp` | Parametry `--coop*` a `--pvp-scarlet`. |
 | `Engine/Util/Converters.cpp` | Při načtení levelu v co-opu zavolá `ResetLevel()` a přidá druhého hráče (`CreatePlayerRauxActor`) na start levelu. |
 | `Engine/GameApp/BaseGameLogic.cpp` | Po spawnu Clawa zapíše `claw`, nastaví Scarlet zdraví a zbraň z checkpointu, teleportuje ji a nastaví `ready`. Obsahuje i hledání checkpointu pro `--coop-continue`. |
-| `Engine/Actor/Components/RauxControllableComponent.cpp` | Ovladač druhého hráče, společný pro PvP i co-op: `UpdateCoop` (regroup a oživení), `Rejoin`, `UpdateRanged` (střelba), pózy Scarlet. |
-| `Engine/Actor/Components/RenderComponent.*`, `Scene/ActorSceneNode.cpp` | `SetPoseOverride(image, angle)`: kreslení vlastního snímku (Scarlet) místo animace z REZ, včetně natočení. |
+| `Engine/Actor/Components/RauxControllableComponent.cpp` | Ovladač druhého hráče, společný pro PvP i co-op: `UpdateCoop` (regroup, oživení, mimo obraz), `UpdateCameraFocus` (kam míří kamera), `StartBubble` / `UpdateBubble` / `EndBubble`, `FindSpotBeside`, `Rejoin`, `UpdateRanged` (střelba), pózy Scarlet. Všechny konstanty kamery a bubliny jsou pojmenované nahoře v souboru. |
+| `Engine/Actor/Components/RenderComponent.*`, `Scene/ActorSceneNode.cpp` | `SetPoseOverride(image, angle)`: kreslení vlastního snímku (Scarlet) místo animace z REZ, včetně natočení. Kreslení bubliny. |
+| `Engine/Scene/SceneNodes.*` | `CameraNode`: plynulé dojíždění kamery na `Coop().cameraFocus`. |
 | `ClawGameLogic.cpp` | Checkpoint sebraný Scarlet se připíše Clawovi. Power-up se zrcadlí na Scarlet. Intro bosse spustí regroup. |
 | `PickupComponent.*` | Sdílené sbírání (viz výše). |
 | `AreaDamageComponent.cpp` | Žádná palba do vlastních. |
@@ -131,7 +203,7 @@ zapisují do logu.
 | `SoundTriggerComponent.cpp`, `LocalAmbientSoundComponent.cpp`, `BossStagerTriggerComponent.cpp` | Zvukové triggery a spouštěč bosse reagují jen na Clawa, aby se hlášky a intro nespouštěly dvakrát. |
 | `PhysicsContactListener.cpp` | Rozpadající se kolíky (crumbling pegs) berou Scarlet jako Clawa. |
 | `ClawPhysics.cpp` | Druhý hráč nekoliduje s neviditelnými kontrolery (`InvisibleController`), ani po změně velikosti. |
-| `Util/Gamepad.*` | Tlačítka LB (`bNextWeapon`) a Back (`bRegroup`). |
+| `Util/Gamepad.*` | Tlačítka LB (`bNextWeapon`) a Back (`bRegroup`, spouští bublinu). |
 
 Příznaky v `CoopSession`:
 
@@ -139,8 +211,11 @@ Příznaky v `CoopSession`:
 - `ready`: Claw i Scarlet v aktuálním levelu existují a jsou propojené.
   Dokud není `ready`, co-op logika nic nedělá. Shazuje se v `ResetLevel()`
   při každém načtení levelu.
-- `regroup`: žádost o přivolání. Splní ji `UpdateCoop`, jakmile Claw stojí
-  na zemi.
+- `regroup`: žádost o okamžité přemístění. Splní ji `UpdateCoop`, jakmile
+  Claw stojí na zemi.
+- `bubble`: Scarlet je v bublině.
+- `cameraFocus`, `cameraFocusValid`: kam má mířit společná kamera.
+  Neplatný znamená, že kamera sleduje jen Clawa.
 - `bossIntro`: běží intro bosse. Kamera se nerozpůlí a vstup z gamepadu
   se ignoruje (Scarlet stojí).
 
@@ -166,6 +241,11 @@ Skript spouštěj přes `& .\test-coop.ps1`. Při `powershell -File` se
 Skript ověří jen to, že se level načte a nespadne. Hratelnost (souboje,
 lana, bossy) musí vyzkoušet člověk s gamepadem.
 
+Bublina mimo obraz se dá ověřit i bez gamepadu. Spusť `coop.bat` a
+s Clawem utíkej doprava. Za zdí u startu levelu 1 je potřeba přeskočit
+schod. Scarlet bez ovladače zůstane stát, vypadne z obrazu a po vteřině
+přiletí v bublině. V logu se objeví `bubble (off-screen)` a `bubble popped`.
+
 ## Známá omezení a otevřené otázky
 
 - Gamepad je jen jeden (index 0) a patří Scarlet. Claw na gamepadu zatím
@@ -177,6 +257,13 @@ lana, bossy) musí vyzkoušet člověk s gamepadem.
   ne data hry. Jsou v `.gitignore` a zůstávají jen lokálně.
 
 ## Historie změn
+
+
+- **2026-12-19:** Co-op kamera podle nových 2D her Mario: vedoucí Claw
+  nevypadne z obrazu, výška se drží podlahy, pohyb je vyhlazený. Scarlet
+  mimo obraz, po oživení nebo po stisku Back se vrací v bublině. Původně
+  se teleportovala, když byla 500 ms dál než 78 % obrazovky. Back dřív
+  teleportoval, teď spouští bublinu.
 
 - **2026-12-19:** Lokální co-op kampaň, Scarlet jako druhý hráč, PvP se
   Scarlet. Doplněno: `test-coop.ps1` po sobě ukončí `MidiProc.exe` spuštěný

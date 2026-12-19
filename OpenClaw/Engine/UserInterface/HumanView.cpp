@@ -109,6 +109,7 @@ void HumanView::VOnRender(uint32 msDiff)
             boxRGBA(renderer, x, y, x + 136, y + 26, 13, 18, 30, 222);
             const std::string label = team.health <= 0 ?
                 "P2  " + std::to_string((team.reviveMs + 999) / 1000) + "s" :
+                team.bubble ? std::string("SCARLET  BUBBLE") :
                 "SCARLET  " + std::to_string(team.health);
             stringRGBA(renderer, x+5, y+5, label.c_str(), 249, 218, 166, 255);
             if (!team.connected) stringRGBA(renderer, x+105, y+5, "PAD", 255, 133, 87, 255);

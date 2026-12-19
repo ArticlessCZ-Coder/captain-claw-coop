@@ -108,6 +108,8 @@ private:
     RauxState m_LastPoseState = RauxState_Standing;
     uint32 m_PoseMs = 0;
     uint32 m_PartnerId = INVALID_ACTOR_ID;
+    // How long Scarlet has been outside the camera view; a bubble starts at
+    // OFFSCREEN_BUBBLE_MS.
     uint32 m_SeparatedMs = 0;
     bool m_ShotLow = false;
     bool m_ShotAir = false;
@@ -116,6 +118,27 @@ private:
     void UpdateRanged(uint32 msDiff, bool pressed, bool held, bool cycle);
     void UpdateCoop(uint32 msDiff);
     void Rejoin(const Point& position, bool revive);
+
+    // Co-op camera (COOP.md, "Kamera"): works out Coop().cameraFocus.
+    void UpdateCameraFocus(const Point& clawPos, bool clawSteady, bool clawAlive);
+    // A spot on the same floor beside the leader where Scarlet can stand,
+    // or the leader's own position when none is safe. preferSide: -1 left, 1 right.
+    Point FindSpotBeside(const Point& leader, int preferSide);
+
+    // The co-op bubble (COOP.md, "Bublina"): Scarlet floats to Claw with her
+    // body switched off in Box2D and pops once he stands on ground.
+    void StartBubble(const char* reason, bool revive);
+    void UpdateBubble(uint32 msDiff, const Point& clawPos, bool clawGrounded);
+    void EndBubble(const Point& spot);
+    bool m_Bubble = false;
+    uint32 m_BubbleMs = 0;
+
+    // Mario-style vertical lock: the height each player last stood at. The
+    // camera follows that, not every jump, and only moves up when a player
+    // climbs well above it; a fall below it is followed at once.
+    double m_ClawFloorY = 0;
+    double m_ScarletFloorY = 0;
+    bool m_bFloorsKnown = false;
     bool m_OnRope = false;
     bool m_ClimbPaused = false;
     bool m_ClimbUp = false;

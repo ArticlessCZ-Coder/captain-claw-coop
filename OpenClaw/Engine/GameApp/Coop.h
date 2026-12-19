@@ -25,14 +25,25 @@ struct CoopSession
     // Actor IDs of the campaign leader and the partner in the current level.
     uint32 claw = INVALID_ACTOR_ID;
     uint32 scarlet = INVALID_ACTOR_ID;
-    // Scarlet's position, updated every frame; the camera aims between it and Claw.
+    // Scarlet's position, updated every frame.
     Point position;
+    // Where the shared co-op camera should be centred (world pixels), worked
+    // out by RauxControllableComponent::UpdateCameraFocus each logic frame
+    // and smoothed by CameraNode. Invalid: the camera follows Claw alone, as
+    // in the single-player game. See COOP.md, "Kamera".
+    Point cameraFocus;
+    bool cameraFocusValid = false;
     // Scarlet's health as the HUD shows it; 0 while she is down.
     int health = 100;
-    // Time left before a downed Scarlet is revived next to Claw.
+    // Time left before a downed Scarlet comes back (in a bubble).
     int reviveMs = 0;
-    // Request to teleport Scarlet next to Claw as soon as he stands on ground
-    // (Back button, warp, Claw's death, boss intro, level start).
+    // Scarlet floats back to Claw in a bubble: no collisions, no damage, no
+    // input, until she pops next to him. Started by leaving the screen, by
+    // the Back button and by a revive.
+    bool bubble = false;
+    // Request to put Scarlet next to Claw at once, as soon as he stands on
+    // ground. Used where the view cuts anyway (warp, Claw's death, boss
+    // intro, level start), so floating across the map would make no sense.
     bool regroup = false;
     // Level start: regroup once Claw first lands.
     bool initialSpawn = true;
