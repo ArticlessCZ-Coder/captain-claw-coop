@@ -54,6 +54,7 @@ střelba, stejně jako v původní hře.
 | LB | přepnutí zbraně (pistole → magie → dynamit) |
 | B nebo RB | blok, s ↓ nízký blok |
 | Back | bublina: Scarlet odletí ke Clawovi (viz „Bublina“) |
+| Start | otevře menu (pauzu), viz „Menu gamepadem“ |
 
 Poškození útoků na blízko (tabulka `GetMove` v `RauxControllableComponent.cpp`):
 
@@ -93,6 +94,35 @@ písmeny jako u animací. `ScarletVoice::IsClawLine` bere jako Clawovy
 hlášky jen čísla ve `/CLAW/SOUNDS/` velkými písmeny, takže `1002.wav`
 (magie) se nepočítá jako hláška a Scarlet ho nikdy neztlumí. V PvP za
 Le Rauxe hrají zvuky jeho vlastní animace a tohle se nepoužije.
+
+## Menu gamepadem
+
+Menu ve hře znají jen klávesy. `Gamepad::PumpMenuKeys` (`Util/Gamepad.cpp`)
+proto každý snímek před čtením událostí vloží do fronty SDL klávesy,
+které by poslala klávesnice. Volá se z hlavní smyčky v `BaseGameApp.cpp`.
+Ovládá to první gamepad, tedy ten Scarletin.
+
+| Tlačítko | V menu | Ve hře |
+|---|---|---|
+| levá páčka, D-pad ↑↓ | šipky nahoru a dolů | (Scarlet) |
+| levá páčka, D-pad ←→ | šipky doleva a doprava (posuvníky hlasitosti) | (Scarlet) |
+| A | Enter: potvrzení | (Scarlet) |
+| B | Escape: zpět | (Scarlet) |
+| Start | ve hře Escape (zavře menu nebo jde o stránku zpět), mimo level Enter | Escape: otevře menu |
+
+- Menu je aktivní, když hra není ve stavu `GameState_IngameRunning`
+  (hlavní menu, skóre po levelu, filmečky) nebo když je ve hře otevřené
+  menu (`HumanView::IsIngameMenuVisible`).
+- Držený směr se opakuje: první posun hned, další po 400 ms, pak každých
+  130 ms (`MENU_REPEAT_DELAY_MS`, `MENU_REPEAT_INTERVAL_MS`). Menu samo
+  opakované klávesy (`repeat`) ignoruje.
+- Menu má vlastní paměť stisknutých tlačítek, oddělenou od Scarlet. Stisk
+  v menu tak Scarlet „nesní“ a naopak. Když je menu otevřené, gamepad se
+  čte přes `Gamepad::Read`, aby Scarlet po zavření menu nebrala ještě
+  držené A jako nový skok.
+- B v menu je jen tlačítko B, ne RB, i když RB ve hře taky blokuje.
+- V hlavním menu B na první stránce vede na dotaz na ukončení hry, stejně
+  jako Escape na klávesnici.
 
 ## Pravidla týmu
 
@@ -234,7 +264,8 @@ zapisují do logu.
 | `ClawPhysics.cpp` | Druhý hráč nekoliduje s neviditelnými kontrolery (`InvisibleController`), ani po změně velikosti. |
 | `Engine/GameApp/ScarletVoice.*` | Hlášky Scarlet: hledání souborů, výběr, přehrávání. Napojení je popsané v SCARLET_HLASKY.md. |
 | `Resource/Loaders/WavLoader.cpp` | Cesta bez úvodního `/` se načte jako WAV z disku (hlášky Scarlet). |
-| `Util/Gamepad.*` | Tlačítka LB (`bNextWeapon`) a Back (`bRegroup`, spouští bublinu). |
+| `Util/Gamepad.*` | Tlačítka LB (`bNextWeapon`) a Back (`bRegroup`, spouští bublinu). `PumpMenuKeys`: ovládání menu gamepadem. |
+| `UserInterface/HumanView.h` | `IsIngameMenuVisible()` pro ovládání menu gamepadem. |
 
 Příznaky v `CoopSession`:
 
@@ -290,7 +321,8 @@ přiletí v bublině. V logu se objeví `bubble (off-screen)` a `bubble popped`.
 ## Historie změn
 
 - **2026-12-19:** Scarlet má zvuky útoků a střelby (stejné soubory jako
-  Claw). Dřív útočila a střílela potichu.
+  Claw). Gamepad ovládá menu: páčka a D-pad pohyb, A potvrzení, B zpět,
+  Start otevře menu ve hře. Dřív šlo menu ovládat jen klávesnicí.
 
 - **2026-12-19:** Scarlet mluví, pokud jsou nahrávky v
   `Build_Release/scarlet-voice/`. Viz SCARLET_HLASKY.md.

@@ -57,6 +57,10 @@ public:
 
     void SetCurrentLevelMusic(const std::string& music) { m_CurrentLevelMusic = music; }
 
+    // True while the pause menu is open over a level. The gamepad then
+    // drives the menu instead of player two (Gamepad::PumpMenuKeys).
+    bool IsIngameMenuVisible() { return m_pIngameMenu && m_pIngameMenu->VIsVisible(); }
+
 protected:
     virtual bool VLoadGameDelegate(TiXmlElement* pLevelXmlElem, LevelData* pLevelData) { VPushElement(m_pScene); return true; }
 

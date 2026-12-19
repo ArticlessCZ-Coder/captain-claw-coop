@@ -7,6 +7,7 @@
 #include "../Events/Events.h"
 #include "BaseGameLogic.h"
 #include "../UserInterface/HumanView.h"
+#include "../Util/Gamepad.h"
 #include "../Resource/ResourceMgr.h"
 #include "../Graphics2D/Image.h"
 
@@ -386,6 +387,15 @@ void BaseGameApp::StepLoop() {
             elapsedTime = kMaxStepMs;
         }
 #endif
+
+        // The gamepad has no path into the menus of its own; it queues the
+        // keys a keyboard would send, before the queue is read below.
+        if (m_pGame)
+        {
+            HumanView* pView = GetHumanView();
+            const bool bInGame = m_pGame->GetGameState() == GameState_IngameRunning;
+            Gamepad::PumpMenuKeys(!bInGame || (pView && pView->IsIngameMenuVisible()), bInGame);
+        }
 
         // Handle all input events
         while (SDL_PollEvent(&event))

@@ -36,6 +36,19 @@ namespace Gamepad
 {
     // padIndex counts connected game controllers, 0 is the first one.
     GamepadState Read(int padIndex);
+
+    // Lets the first pad drive the menus, which only understand keys: it
+    // pushes the key events a keyboard player would send (COOP.md, "Menu
+    // gamepadem"). Call once a frame before the SDL event queue is polled.
+    //   bMenuActive: a menu or a non-gameplay screen has the input (main
+    //     menu, the in-game menu, score screen, cutscene). Stick and d-pad
+    //     send arrows, A sends Return, B sends Escape.
+    //   bInGame: a level is loaded (GameState_IngameRunning). Start then
+    //     sends Escape, which opens the in-game menu or backs out of it;
+    //     elsewhere Start confirms like A.
+    // During gameplay with no menu open only Start is looked at, so the
+    // button edges player two reads through Read() are left alone.
+    void PumpMenuKeys(bool bMenuActive, bool bInGame);
 }
 
 #endif
