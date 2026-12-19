@@ -19,6 +19,7 @@ zprávy jsou anglicky, jako ve zbytku repa.
 | [PVP.md](PVP.md) | PvP aréna (Le Rauxe / Scarlet), sestavení na Windows |
 | [SCARLET_ANIMACE.md](SCARLET_ANIMACE.md) | Časování Clawových animací a jak na ně Scarlet navazuje |
 | [SCARLET_HLASKY.md](SCARLET_HLASKY.md) | Hlášky Scarlet: texty, názvy souborů, převod, kdy je hra pouští |
+| [ONLINE.md](ONLINE.md) | Návrh online co-opu přes P2P: požadavky, model hostitele, způsoby spojení, postup (zatím bez kódu) |
 | [MIYOO_PORT.md](MIYOO_PORT.md) | Změny zděděné z forku pro Miyoo Mini |
 | `build_win.sh` | Sestavení na Windows (VS Build Tools 2026, 32 bit) |
 | `test-coop.ps1` | Smoke test co-opu přes levely 1–11 |
