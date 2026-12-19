@@ -101,10 +101,10 @@ private:
     void SendHealthToHud();
 
     void ClawDiedDelegate(IEventDataPtr pEvent);
-    // A beaten boss starts a conversation (DIALOGY_PRAVIDLA.md, boss_down).
+    // A beaten boss starts a conversation (DIALOGUE_RULES.md, boss_down).
     void BossFightEndedDelegate(IEventDataPtr pEvent);
     // Co-op conversations that come from watching both players each frame:
-    // partner_low and personal_space (DIALOGY_PRAVIDLA.md).
+    // partner_low and personal_space (DIALOGUE_RULES.md).
     void UpdateConversations(uint32 msDiff, Actor* pClaw);
     void ResetRound();
 
@@ -127,13 +127,13 @@ private:
     void UpdateCoop(uint32 msDiff);
     void Rejoin(const Point& position, bool revive);
 
-    // Co-op camera (COOP.md, "Kamera"): works out Coop().cameraFocus.
+    // Co-op camera (COOP.md, "Camera"): works out Coop().cameraFocus.
     void UpdateCameraFocus(const Point& clawPos, bool clawSteady, bool clawAlive);
     // A spot on the same floor beside the leader where Scarlet can stand,
     // or the leader's own position when none is safe. preferSide: -1 left, 1 right.
     Point FindSpotBeside(const Point& leader, int preferSide);
 
-    // The co-op bubble (COOP.md, "Bublina"): Scarlet floats to Claw with her
+    // The co-op bubble (COOP.md, "Bubble"): Scarlet floats to Claw with her
     // body switched off in Box2D and pops once he stands on ground.
     void StartBubble(const char* reason, bool revive);
     void UpdateBubble(uint32 msDiff, const Point& clawPos, bool clawGrounded);

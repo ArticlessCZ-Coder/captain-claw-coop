@@ -122,7 +122,7 @@ namespace
     }
 
     //-----------------------------------------------------------------------------------------------------------------
-    // Co-op camera and bubble (COOP.md, "Kamera" and "Bublina"). The rules
+    // Co-op camera and bubble (COOP.md, "Camera" and "Bubble"). The rules
     // follow the co-op cameras of modern 2D Mario games: one shared view,
     // the leader is never pushed out of it, the view holds its height while
     // players jump, and a player who drops out of it is carried back in a
@@ -838,7 +838,7 @@ void RauxControllableComponent::ReadInput(uint32 msDiff)
     if (Coop().enabled)
     {
         Coop().connected = pad.bConnected;
-        // Back: float to Claw in a bubble (COOP.md, "Bublina").
+        // Back: float to Claw in a bubble (COOP.md, "Bubble").
         if (pad.bRegroupPressed && Coop().ready && !m_Bubble && m_State != RauxState_Dying)
             StartBubble("button", false);
         if (Coop().bossIntro) pad = GamepadState();

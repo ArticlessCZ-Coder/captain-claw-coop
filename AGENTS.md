@@ -1,92 +1,99 @@
-# Captain Claw Coop: pravidla pro každého, kdo do repa přispívá
+# Captain Claw Coop: rules for everyone who contributes
 
-Platí pro lidi i pro AI agenty. Codex čte tento soubor (`AGENTS.md`) přímo,
-Claude Code přes `CLAUDE.md`, který ho jen importuje. Pravidla se mění jen
-tady. Majitel projektu
-vyžaduje **pečlivou dokumentaci každé změny**. Práce, která ji nemá, není
-hotová.
+These apply to people and to AI agents. Codex reads this file (`AGENTS.md`)
+directly, Claude Code through `CLAUDE.md`, which only imports it. The rules
+change only here. The project owner requires **careful documentation of
+every change**. Work without it is not finished.
 
-Cíl projektu: OpenClaw (C++ port Captain Claw) → PvP aréna → lokální co-op →
-online co-op přes P2P (hostitel řídí hru, záloha přes TURN). Majitel komunikuje česky,
-dokumentace pro hráče a majitele je česky. Komentáře v kódu a commit
-zprávy jsou anglicky, jako ve zbytku repa.
+Project goal: OpenClaw (the C++ port of Captain Claw) → PvP arena → local
+co-op → online co-op over P2P (the host runs the game, TURN as a fallback).
 
-**Co je vidět na GitHubu, je anglicky** (rozhodnutí majitele,
-2026-12-19): `README.md`, popis repozitáře, `README.md` ve složkách,
-názvy a popisy vydání, commit zprávy. Podrobné `.md` dokumenty v kořeni
-zůstávají česky a README na ně odkazuje s poznámkou, že jsou česky. Když
-přidáš funkci, kterou hráč uvidí, doplň ji i do anglického README
-(oddíl Features).
+## Language
 
-## Kde je co popsané
+- **Everything in the repository is in English** (owner's decision,
+  2026-12-19): documentation, `README.md` files, code comments, commit
+  messages, the repository description, release titles and notes. Anything
+  pushed to GitHub is public, so it has to read for an international
+  audience.
+- **Talk to the owner in Czech.** Replies, questions and handover summaries
+  for the owner are in Czech; the files they are about stay English.
+- When you add a feature players will see, add it to the **Features**
+  section of `README.md` as well.
 
-| Soubor | Obsah |
+## Where things are described
+
+| File | Contents |
 |---|---|
-| [COOP.md](COOP.md) | Lokální co-op Claw + Scarlet: spuštění, ovládání, pravidla, kamera a bublina, architektura, testy |
-| [PVP.md](PVP.md) | PvP aréna (Le Rauxe / Scarlet), sestavení na Windows |
-| [SCARLET_ANIMACE.md](SCARLET_ANIMACE.md) | Časování Clawových animací a jak na ně Scarlet navazuje |
-| [SCARLET_HLASKY.md](SCARLET_HLASKY.md) | Hlášky Scarlet: texty, názvy souborů, převod, kdy je hra pouští |
-| [ONLINE.md](ONLINE.md) | Online co-op, aktuální stav předání mezi agenty, další krok, testy a provoz |
-| [DIALOGY.md](DIALOGY.md) | Rozhovory Clawa a Scarlet: anglické texty a názvy souborů k nahrání |
-| [DIALOGY_PRAVIDLA.md](DIALOGY_PRAVIDLA.md) | Kdy a v jakém pořadí hra rozhovory pouští |
-| [MIYOO_PORT.md](MIYOO_PORT.md) | Změny zděděné z forku pro Miyoo Mini |
-| `build_win.sh` | Sestavení na Windows (VS Build Tools 2026, 32 bit) |
-| `test-coop.ps1` | Smoke test co-opu přes levely 1–11 |
-| `tools/convert_scarlet_voice.py` | Převod nahrávek hlášek Scarlet do herního formátu (viz SCARLET_HLASKY.md) |
-| `assets-src/` | Zdrojové soubory podkladů (MP3 hlášek), ze kterých se dělají herní data |
-| `artwork/` | Ilustrace projektu (README, náhled na GitHubu). Vytvořil Codex, viz `artwork/README.md` |
+| [README.md](README.md) | Project overview, features, credits |
+| [COOP.md](COOP.md) | Local co-op Claw + Scarlet: running, controls, rules, camera and bubble, architecture, tests |
+| [PVP.md](PVP.md) | PvP arena (Le Rauxe / Scarlet), Windows build |
+| [SCARLET_ANIMATION.md](SCARLET_ANIMATION.md) | Timing of Claw's animations and how Scarlet follows them |
+| [SCARLET_VOICE.md](SCARLET_VOICE.md) | Scarlet's voice lines: texts, file names, conversion, when the game plays them |
+| [DIALOGUES.md](DIALOGUES.md) | Claw and Scarlet conversations: texts and file names to record |
+| [DIALOGUE_RULES.md](DIALOGUE_RULES.md) | When and in what order the game plays the conversations |
+| [ONLINE.md](ONLINE.md) | Online co-op, current handover status between agents, next step, tests and operation |
+| [MIYOO_PORT.md](MIYOO_PORT.md) | Changes inherited from the Miyoo Mini fork |
+| `build_win.sh` | Windows build (VS Build Tools 2026, 32-bit) |
+| `test-coop.ps1` | Co-op smoke test over levels 1–11 |
+| `tools/convert_scarlet_voice.py` | Converts voice recordings to the game's format (see SCARLET_VOICE.md, DIALOGUE_RULES.md) |
+| `assets-src/` | Source files of assets (voice MP3s) the game data is made from |
+| `artwork/` | Project illustration (README, GitHub preview). Made by Codex, see `artwork/README.md` |
 
-## Povinné u každé změny
+## Required for every change
 
-1. **Dokumentace pro lidi.** Každá změna chování, ovládání, spouštěcích
-   parametrů nebo formátu uložených her se zapíše do příslušného `.md`
-   (česky). Nová funkce bez vlastního dokumentu dostane nový `.md` a odkaz
-   v tabulce výše. Popisuj, *co* to dělá a *proč*, včetně čísel (poškození,
-   časy, vzdálenosti) a toho, kde v kódu žijí.
-2. **Historie změn.** Na konec dotčeného dokumentu (sekce „Historie změn“)
-   přidej datum a jednu až dvě věty o změně.
-3. **Komentáře v kódu.** Každá nová třída, struktura, pole a netriviální
-   funkce má komentář, který vysvětlí účel a důvod, ne jen přepis kódu.
-   Magická čísla dostanou pojmenovanou konstantu nebo komentář s původem
-   (např. „z CLAW/ANIS“, „změřeno ve hře“). Když měníš kód, oprav
-   i komentář, který přestal platit.
-4. **Logování.** Důležité herní události loguj s prefixem (`[COOP]`,
-   `[PVP]`, …), aby šly ověřit z `Build_Release/log.txt` i testem.
-5. **Ověření před commitem.**
-   - `sh build_win.sh` projde bez chyb.
-   - Co-op: `& .\test-coop.ps1` projde všemi levely (spouštět přes `&`,
-     ne `powershell -File`, jinak se `-Levels 1,2` načte jako 12).
-   - Co se nedá ověřit skriptem (ovládání gamepadem, pocit ze souboje),
-     napiš v předávací zprávě jako **neověřeno**. Netvrď, že to funguje.
-6. **Commity.** Malé a tematické, anglická zpráva ve stylu repa: první
-   řádek říká, co se změnilo pro hráče nebo vývojáře, tělo vysvětluje proč.
-   Po každém ověřeném kroku commitni vlastní změny včetně dokumentace.
-   Ve sdílených souborech vybírej jen vlastní úpravy. Nic nepushuj
-   a nezakládej vzdálený repozitář bez souhlasu majitele.
-7. **Předání.** Na konci práce shrň majiteli (česky): co se změnilo, kde je
-   to zdokumentované, co bylo otestováno a jak, co zůstává otevřené.
+1. **Documentation for people.** Every change of behaviour, controls,
+   launch parameters or save format goes into the matching `.md`. A new
+   feature without its own document gets a new `.md` and a row in the table
+   above. Describe *what* it does and *why*, including the numbers (damage,
+   times, distances) and where in the code they live.
+2. **Changelog.** At the end of the document touched (section "Changelog")
+   add the date and one or two sentences about the change.
+3. **Code comments.** Every new class, struct, field and non-trivial
+   function has a comment explaining its purpose and reason, not a
+   restatement of the code. Magic numbers get a named constant or a comment
+   with their origin (e.g. "from CLAW/ANIS", "measured in game"). When you
+   change code, fix any comment that stopped being true.
+4. **Logging.** Log important game events with a prefix (`[COOP]`,
+   `[PVP]`, `[VOICE]`, …), so they can be checked from
+   `Build_Release/log.txt` and by tests.
+5. **Verify before committing.**
+   - `sh build_win.sh` passes without errors.
+   - Co-op: `& .\test-coop.ps1` passes all levels (run it with `&`, not
+     `powershell -File`, or `-Levels 1,2` is read as 12).
+   - Whatever a script cannot verify (gamepad controls, how a fight feels),
+     report as **not verified** in the handover. Do not claim it works.
+6. **Commits.** Small and on one topic, in the repository's style: the first
+   line says what changed for players or developers, the body explains why.
+   Commit your own changes, documentation included, after every verified
+   step. In shared files stage only your own edits. Never push or create a
+   remote repository without the owner's consent.
+7. **Handover.** At the end of the work summarise for the owner (in Czech):
+   what changed, where it is documented, what was tested and how, what is
+   still open.
 
-## Předávání online co-opu
+## Online co-op handover
 
-Při práci na online co-opu začni sekcí „Předání“ v [ONLINE.md](ONLINE.md).
-Zapiš převzetí fáze a soubory. Po každém funkčním kroku, testu, změně
-rozhodnutí, zjištění blokátoru a před přerušením práce aktualizuj stav
-nahoře, řádek fáze a stručnou historii. Uveď přesný další krok, aby mohl
-Codex nebo Claude navázat bez čtení předchozí konverzace.
+When working on online co-op, start with the "Handover" section in
+[ONLINE.md](ONLINE.md). Record that you are taking over a phase and which
+files. After every working step, test, change of decision, newly found
+blocker and before interrupting work, update the status at the top, the
+phase line and the short changelog. State the exact next step, so Codex or
+Claude can carry on without reading the previous conversation.
 
-## Technické zásady
+## Technical principles
 
-- Stav co-opu patří do `CoopSession` (`Engine/GameApp/Coop.h`). Jen ID
-  a hodnoty, žádné ukazatele na actory. Je to budoucí síťový stav, takže
-  se v něm nesmí nic schovávat jinde.
-- Odbočky pro co-op a PvP drž za `Coop().enabled` / `IsPvP()`, aby sólo hra
-  zůstala beze změny.
-- Některé soubory mají konce řádků CRLF (např. `ActorFactory.cpp`,
-  `AreaDamageComponent.cpp`). `sed -i` v Git Bash je převede na LF a celý
-  diff pak změní každý řádek. Uprav je editorem nebo Pythonem a zkontroluj
+- Co-op state belongs in `CoopSession` (`Engine/GameApp/Coop.h`). IDs and
+  values only, no pointers to actors. It is the future network state, so
+  nothing may hide elsewhere.
+- Keep co-op and PvP branches behind `Coop().enabled` / `IsPvP()`, so the
+  solo game stays unchanged.
+- Some files have CRLF line endings (e.g. `ActorFactory.cpp`,
+  `AreaDamageComponent.cpp`). `sed -i` in Git Bash turns them into LF and the
+  diff then changes every line. Edit them with an editor or Python and check
   `git diff --stat`.
-- Při testech hra spouští `MidiProc.exe`, který po zabití hry zůstává
-  běžet. Ukončuj jen procesy, které jsi sám spustil (podle PID nebo cesty).
-- `CLAW.REZ` (114 MB, autorská data původní hry) se do gitu nikdy nedává.
-- U nových grafických a zvukových podkladů zapiš do dokumentace jejich
-  původ a licenci.
+- During tests the game starts `MidiProc.exe`, which keeps running after the
+  game is killed. Stop only processes you started yourself (by PID or path).
+- `CLAW.REZ` (114 MB, the original game's copyrighted data) never goes into
+  git.
+- For new graphics and sound assets record their origin and licence in the
+  documentation.

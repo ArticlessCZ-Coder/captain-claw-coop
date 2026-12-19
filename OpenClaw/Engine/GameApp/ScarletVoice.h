@@ -6,7 +6,7 @@
 
 struct Mix_Chunk;
 
-// Scarlet's voice lines (SCARLET_HLASKY.md). The recordings are WAV files in
+// Scarlet's voice lines (SCARLET_VOICE.md). The recordings are WAV files in
 // scarlet-voice/ next to the game, outside CLAW.REZ, in the format of Claw's
 // own lines: 8-bit unsigned PCM, mono, 22 050 Hz. tools/convert_scarlet_voice.py
 // makes them from the MP3 sources in assets-src/scarlet-voice/.
@@ -75,8 +75,8 @@ namespace ScarletVoice
     void Reset();
 
     //-----------------------------------------------------------------------------------------------------------------
-    // Conversations between Claw and Scarlet (DIALOGY.md for the texts and
-    // file names, DIALOGY_PRAVIDLA.md for when they play). Co-op only.
+    // Conversations between Claw and Scarlet (DIALOGUES.md for the texts and
+    // file names, DIALOGUE_RULES.md for when they play). Co-op only.
     //
     // An exchange is two lines: one speaker, then the other. The recordings
     // are duo-voice/<scenario>_<NN>_<claw|scarlet>.wav; where Claw answers
@@ -125,7 +125,7 @@ namespace ScarletVoice
     // Claw's, waits until he is back on his feet.
     void NoteClawDeath(bool bDeathTile);
 
-    // Shared thresholds of the detections (DIALOGY_PRAVIDLA.md).
+    // Shared thresholds of the detections (DIALOGUE_RULES.md).
     const uint32 COMBO_MS = 500;        // both hits on one enemy within this
     const uint32 KILL_STEAL_MS = 3000;  // the other's hit counts this long
     const int LOW_HEALTH = 25;          // below this a partner is "low"

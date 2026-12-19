@@ -30,7 +30,7 @@ struct CoopSession
     // Where the shared co-op camera should be centred (world pixels), worked
     // out by RauxControllableComponent::UpdateCameraFocus each logic frame
     // and smoothed by CameraNode. Invalid: the camera follows Claw alone, as
-    // in the single-player game. See COOP.md, "Kamera".
+    // in the single-player game. See COOP.md, "Camera".
     Point cameraFocus;
     bool cameraFocusValid = false;
     // Scarlet's health as the HUD shows it; 0 while she is down.

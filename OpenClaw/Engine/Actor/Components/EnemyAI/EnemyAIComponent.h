@@ -64,7 +64,7 @@ private:
     bool m_bInitialized;
     bool m_bDead;
 
-    // Co-op conversations about fights (DIALOGY_PRAVIDLA.md): when each
+    // Co-op conversations about fights (DIALOGUE_RULES.md): when each
     // player (0 Claw, 1 Scarlet) last hurt this enemy, 0 for never, and
     // whether the combo exchange was already started for it.
     uint32 m_LastPlayerHitMs[2] = { 0, 0 };

@@ -8,8 +8,8 @@ PCM, mono, 22 050 Hz. A source folder that does not exist yet is skipped.
 Along the way it:
   * trims the silence a recording tool leaves at the start and end,
   * normalises the loudest peak to -1 dBFS, so all lines sit at one level,
-  * warns about file names the game does not know (SCARLET_HLASKY.md for
-    scarlet-voice, DIALOGY.md for duo-voice).
+  * warns about file names the game does not know (SCARLET_VOICE.md for
+    scarlet-voice, DIALOGUES.md for duo-voice).
 
 Run from the repository root (uv fetches the two libraries it needs):
 
@@ -42,7 +42,7 @@ LINES = [
 NAME = re.compile(r"^(?P<line>[a-z_]+?)(?:_(?P<take>\d\d))?$")
 
 # Conversation scenarios (ScarletVoice.cpp, DUO_NAMES). A file is
-# <scenario>_<NN>_<claw|scarlet>.mp3; which NN exist is listed in DIALOGY.md.
+# <scenario>_<NN>_<claw|scarlet>.mp3; which NN exist is listed in DIALOGUES.md.
 DUOS = [
     "idle_reply", "idle_banter", "level_start", "level_end", "claw_fell",
     "boss_down", "saved", "kill_steal", "combo", "partner_low", "personal_space",

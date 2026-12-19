@@ -1,14 +1,15 @@
-# Rozhovory Clawa a Scarlet: texty k nahrání
+# Claw and Scarlet conversations: lines to record
 
-Každý řádek je jedna nahrávka. Ulož ji jako MP3 s uvedeným názvem do
-`assets-src/duo-voice/`. Repliky se stejným číslem patří k sobě. Kdy a
-v jakém pořadí je hra pouští, popisuje [DIALOGY_PRAVIDLA.md](DIALOGY_PRAVIDLA.md).
+Each row is one recording. Save it as an MP3 with the given name in
+`assets-src/duo-voice/`. Lines with the same number belong together. When
+and in what order the game plays them is described in
+[DIALOGUE_RULES.md](DIALOGUE_RULES.md).
 
 ## Scarlet
 
-Stejný hlas jako její dosavadní hlášky.
+Same voice as her existing lines.
 
-| Soubor | Text |
+| File | Text |
 |---|---|
 | `idle_reply_01_scarlet.mp3` | The mirror cracked. I heard it. |
 | `idle_reply_02_scarlet.mp3` | Get it yourself, your majesty. |
@@ -44,10 +45,10 @@ Stejný hlas jako její dosavadní hlášky.
 
 ## Claw
 
-Galantní, sebevědomý až ješitný šermíř-kocour s divadelním gestem
-a lehce francouzským šarmem.
+A gallant, confident to vain swordsman cat with theatrical gestures and
+a touch of French charm.
 
-| Soubor | Text |
+| File | Text |
 |---|---|
 | `idle_banter_01_claw.mp3` | A gentleman is never late. Everyone else is early. |
 | `idle_banter_02_claw.mp3` | Can't a cat do both? |
@@ -72,27 +73,29 @@ a lehce francouzským šarmem.
 | `partner_low_03_claw.mp3` | Scarlet, you're bleeding on my boots. |
 | `personal_space_01_claw.mp3` | There's room for two. Barely. |
 
-Chybějící čísla (např. `boss_down_01_claw`) nejsou chyba: tam Claw
-odpovídá svou původní hláškou ze hry a nic se nenahrává.
+Missing numbers (e.g. `boss_down_01_claw`) are not a mistake: there Claw
+answers with his original line from the game and nothing is recorded.
 
-## Původ nahrávek
+## Origin of the recordings
 
-Scarlet: ElevenLabs, tarif Creator (viz SCARLET_HLASKY.md).
-Claw: ElevenLabs, tarif Creator, klon hlasu (Voice Cloning) z původních
-Clawových hlášek. Majitel rozhodl (2026-12-19), že jde o nekomerční fanouškovský projekt
-a soubory stáhne, pokud by s nimi měl problém držitel práv ke hře nebo
-původní dabér.
+Scarlet: ElevenLabs, Creator plan (see SCARLET_VOICE.md).
+Claw: ElevenLabs, Creator plan, a voice clone (Voice Cloning) made from
+Claw's original lines. The owner decided (2026-12-19) that this is a
+non-commercial fan project and the files will be taken down if the rights
+holder of the game or the original voice actor objects.
 
-## Historie změn
+## Changelog
 
-- **2026-12-19:** Doplněn původ Clawova hlasu (ElevenLabs Creator, klon).
+- **2026-12-19:** Translated to English and renamed from `DIALOGY.md`.
 
-- **2026-12-19:** Všech 53 replik nahráno (`assets-src/duo-voice/`)
-  a převedeno pro hru.
+- **2026-12-19:** Added the origin of Claw's voice (ElevenLabs Creator, clone).
 
-- **2026-12-19:** Dokument zjednodušen na seznam k nahrání (soubor
-  a anglický text). Pravidla přehrávání jsou v DIALOGY_PRAVIDLA.md.
-  Vyřazen scénář `friendly_fire`, majitel nechce nic, co by připomínalo
-  palbu do vlastních. Větší mechaniky (závod o poklad, výskok z hlavy,
-  oživení Clawa) se zatím dělat nebudou a jejich texty tu nejsou.
-- **2026-12-19:** První návrh rozhovorů pro 14 scénářů.
+- **2026-12-19:** All 53 lines recorded (`assets-src/duo-voice/`) and
+  converted for the game.
+
+- **2026-12-19:** Document reduced to a recording list (file and English
+  text). Playback rules moved to DIALOGUE_RULES.md. Dropped the
+  `friendly_fire` scenario: the owner wants nothing that resembles friendly
+  fire. Bigger mechanics (treasure race, head jump, reviving Claw) are not
+  planned for now and their lines are not here.
+- **2026-12-19:** First draft of conversations for 14 scenarios.

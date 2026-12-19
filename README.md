@@ -31,16 +31,16 @@ Visual Studio Build Tools from Git Bash (`sh build_win.sh`), then start
 
 ## Documentation
 
-The detailed documentation is written in Czech, the project owner's language:
+Detailed documentation:
 
 | File | Topic |
 |---|---|
 | [COOP.md](COOP.md) | Local co-op: controls, rules, camera, bubble, HUD, code map |
 | [PVP.md](PVP.md) | PvP arena, Windows build |
 | [ONLINE.md](ONLINE.md) | Online co-op: plan and current state |
-| [SCARLET_HLASKY.md](SCARLET_HLASKY.md) | Scarlet's voice lines |
-| [DIALOGY.md](DIALOGY.md), [DIALOGY_PRAVIDLA.md](DIALOGY_PRAVIDLA.md) | Claw and Scarlet conversations |
-| [SCARLET_ANIMACE.md](SCARLET_ANIMACE.md) | Scarlet's animation timing |
+| [SCARLET_VOICE.md](SCARLET_VOICE.md) | Scarlet's voice lines |
+| [DIALOGUES.md](DIALOGUES.md), [DIALOGUE_RULES.md](DIALOGUE_RULES.md) | Claw and Scarlet conversations |
+| [SCARLET_ANIMATION.md](SCARLET_ANIMATION.md) | Scarlet's animation timing |
 | [AGENTS.md](AGENTS.md) | Rules for contributors, human or AI |
 
 ## Credits

@@ -20,7 +20,7 @@
 namespace
 {
     // File name prefix of each line, in the order of ScarletVoice::Line.
-    // Must match the names listed in SCARLET_HLASKY.md.
+    // Must match the names listed in SCARLET_VOICE.md.
     const char* LINE_NAMES[ScarletVoice::Line_Count] =
     {
         "kill", "pistol", "dynamite", "magic",
@@ -139,7 +139,7 @@ namespace
     }
 
     //-----------------------------------------------------------------------------------------------------------------
-    // Conversations (ScarletVoice.h, DIALOGY_PRAVIDLA.md)
+    // Conversations (ScarletVoice.h, DIALOGUE_RULES.md)
     //-----------------------------------------------------------------------------------------------------------------
 
     using ScarletVoice::Duo;
@@ -148,7 +148,7 @@ namespace
     using ScarletVoice::Speaker_Scarlet;
 
     // File name prefix of each scenario, in the order of ScarletVoice::Duo.
-    // Must match DIALOGY.md and DUOS in tools/convert_scarlet_voice.py.
+    // Must match DIALOGUES.md and DUOS in tools/convert_scarlet_voice.py.
     const char* DUO_NAMES[ScarletVoice::Duo_Count] =
     {
         "idle_reply", "idle_banter", "level_start", "level_end", "claw_fell",
@@ -173,8 +173,8 @@ namespace
     const Part SCARLET = { Speaker_Scarlet, nullptr };
     const Part CLAW = { Speaker_Claw, nullptr };
 
-    // Every exchange of DIALOGY.md. The opener of each row is what
-    // Converse's `first` picks by (see DIALOGY_PRAVIDLA.md).
+    // Every exchange of DIALOGUES.md. The opener of each row is what
+    // Converse's `first` picks by (see DIALOGUE_RULES.md).
     const Exchange EXCHANGES[] =
     {
         { ScarletVoice::Duo_IdleReply, 1, { Speaker_Claw, SOUND_CLAW_IDLE2 }, SCARLET },   // "Mirror, mirror..."

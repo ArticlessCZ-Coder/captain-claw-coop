@@ -228,7 +228,7 @@ protected:
 
     shared_ptr<SceneNode> m_pTarget;
 
-    // Co-op camera smoothing (COOP.md, "Kamera"): where the view centre is
+    // Co-op camera smoothing (COOP.md, "Camera"): where the view centre is
     // now, eased toward Coop().cameraFocus every frame.
     Point m_CoopCenter;
     uint32 m_CoopLastTicks = 0;

@@ -172,7 +172,7 @@ void TreasurePickupComponent::VCreateInheritedXmlElements(TiXmlElement* pBaseEle
 
 }
 
-// Scarlet's comment on a pickup (SCARLET_HLASKY.md). Her own find, other
+// Scarlet's comment on a pickup (SCARLET_VOICE.md). Her own find, other
 // than health, now and then; Claw's treasure rarely, more often when he
 // takes it from under her nose.
 void PickupComponent::SayPickupLine(bool bByPartner)

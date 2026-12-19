@@ -89,7 +89,7 @@ void SDL2ActorSceneNode::VRender(Scene* pScene)
         arc->DrawMirrored() ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
 
     // Co-op: Scarlet floating back to Claw is drawn inside a bubble
-    // (COOP.md, "Bublina"). Drawn here, in the same view coordinates as her
+    // (COOP.md, "Bubble"). Drawn here, in the same view coordinates as her
     // sprite, so it moves with her exactly. It pulses gently to read as alive.
     const auto& team = Coop();
     if (team.bubble && m_Properties.GetActorId() == team.scarlet)

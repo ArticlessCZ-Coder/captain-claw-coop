@@ -2,8 +2,8 @@
 
 MP3 recordings of the two-line conversations between Claw and Scarlet,
 named `<scenario>_<NN>_<claw|scarlet>.mp3`. The texts and file names are in
-[DIALOGY.md](../../DIALOGY.md), when the game plays them in
-[DIALOGY_PRAVIDLA.md](../../DIALOGY_PRAVIDLA.md) (both Czech). Convert them
+[DIALOGUES.md](../../DIALOGUES.md), when the game plays them in
+[DIALOGUE_RULES.md](../../DIALOGUE_RULES.md). Convert them
 with:
 
 ```

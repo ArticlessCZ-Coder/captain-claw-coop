@@ -286,7 +286,7 @@ void ClawControllableComponent::VPostInit()
     // Sounds that play when claw is idle for some time
     m_IdleQuoteSoundList.push_back(SOUND_CLAW_IDLE1);
     // "Mirror, mirror..." was left out upstream. In co-op Scarlet has an
-    // answer to it (DIALOGY.md, idle_reply_01), so there it is back.
+    // answer to it (DIALOGUES.md, idle_reply_01), so there it is back.
     if (Coop().enabled) m_IdleQuoteSoundList.push_back(SOUND_CLAW_IDLE2);
     m_IdleQuoteSoundList.push_back(SOUND_CLAW_IDLE3);
     m_IdleQuoteSoundList.push_back(SOUND_CLAW_IDLE4);
@@ -1552,7 +1552,7 @@ void ClawControllableComponent::VOnHealthBelowZero(DamageType damageType, int so
     IEventMgr::Get()->VQueueEvent(IEventDataPtr(new EventData_Claw_Health_Below_Zero(m_pOwner->GetGUID())));
 
     // Co-op: whatever the two were saying stops; a death tile (a fall, tar,
-    // water) gets its own exchange (DIALOGY_PRAVIDLA.md, claw_fell).
+    // water) gets its own exchange (DIALOGUE_RULES.md, claw_fell).
     if (Coop().enabled) ScarletVoice::NoteClawDeath(damageType == DamageType_DeathTile);
 
     // TODO: Track how exactly claw died

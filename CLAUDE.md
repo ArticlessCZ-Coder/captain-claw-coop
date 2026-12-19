@@ -1,5 +1,5 @@
-# Pravidla projektu
+# Project rules
 
-Všechna pravidla pro přispěvatele jsou v AGENTS.md (sdílí je Claude Code i Codex):
+All rules for contributors are in AGENTS.md (shared by Claude Code and Codex):
 
 @AGENTS.md

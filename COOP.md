@@ -1,462 +1,485 @@
-# Lokální co-op: Claw + Scarlet
+# Local co-op: Claw + Scarlet
 
-Kampaň pro dva hráče u jednoho počítače. Claw hraje na klávesnici, Scarlet na
-gamepadu. Online (P2P) režim zatím neexistuje. Tenhle režim je jeho základ:
-veškerý stav druhého hráče je v jedné struktuře (`Coop.h`), kterou bude
-později potřeba synchronizovat po síti.
+A campaign for two players at one computer. Claw plays on the keyboard,
+Scarlet on a gamepad. This mode is the base for online co-op: all of the
+second player's state lives in one structure (`Coop.h`), which is what has to
+be synchronised over the network. Online co-op is described in
+[ONLINE.md](ONLINE.md).
 
-PvP aréna (Claw proti Le Rauxe nebo Scarlet) je popsaná v [PVP.md](PVP.md).
-Časování Scarletiných animací je v [SCARLET_ANIMACE.md](SCARLET_ANIMACE.md).
+The PvP arena (Claw against Le Rauxe or Scarlet) is described in
+[PVP.md](PVP.md). Scarlet's animation timing is in
+[SCARLET_ANIMATION.md](SCARLET_ANIMATION.md).
 
-## Spuštění
+## Running
 
-Nejdřív sestavit: `sh build_win.sh` z Git Bash (potřebuje VS Build Tools 2026
-a `CLAW.REZ` v `Build_Release/`, viz [PVP.md](PVP.md)). Pak v `Build_Release/`:
+Build first: `sh build_win.sh` from Git Bash (needs VS Build Tools 2026 and
+`CLAW.REZ` in `Build_Release/`, see [PVP.md](PVP.md)). Then in
+`Build_Release/`:
 
-| Spouštěč | Parametr | Co dělá |
+| Launcher | Parameter | What it does |
 |---|---|---|
-| `openclaw-coop.exe` | bez parametrů | Hlavní nabídka se Single Player a Multiplayer. |
-| `coop.bat` | `--coop` | Nová kampaň rovnou od levelu 1, bez menu. |
-| `coop-menu.bat` | `--coop-menu` | Otevře přímo Local Coop. Přes Back se vrátíš do Multiplayer. |
-| `coop-continue.bat` | `--coop-continue` | Pokračuje od nejdál dosaženého checkpointu (hledá od levelu 11 dolů, checkpoint 2 → 0). |
-| `pvp-scarlet.bat` | `--pvp-scarlet` | PvP aréna se Scarlet místo Le Rauxe, viz PVP.md. |
+| `openclaw-coop.exe` | none | Main menu with Single Player and Multiplayer. |
+| `coop.bat` | `--coop` | New campaign straight from level 1, no menu. |
+| `coop-menu.bat` | `--coop-menu` | Opens Local Coop directly. Back returns to Multiplayer. |
+| `coop-continue.bat` | `--coop-continue` | Continues from the furthest checkpoint reached (searches from level 11 down, checkpoint 2 → 0). |
+| `pvp-scarlet.bat` | `--pvp-scarlet` | PvP arena with Scarlet instead of Le Rauxe, see PVP.md. |
 
-Pro sólo i multiplayer používej `openclaw-coop.exe`. Soubor `OpenClaw.exe`
-je starší binární verze z původního repozitáře. Skript `build_win.sh`
-používá jiné jméno, aby tento soubor při sestavení nepřepisoval.
+Use `openclaw-coop.exe` for both solo and multiplayer. `OpenClaw.exe` is an
+older binary from the original repository. `build_win.sh` uses a different
+name so that the build never overwrites it.
 
-Všechny co-op režimy ukládají do `COOP-SAVES.XML` (ne do `SAVES.XML`), takže se
-nemíchají se sólo kampaní. Soubor je v `.gitignore`.
+All co-op modes save to `COOP-SAVES.XML` (not `SAVES.XML`), so they never mix
+with the solo campaign. The file is in `.gitignore`.
 
-Bez složky `Build_Release/scarlet-frames/` (PNG snímky 0–101) hra nespadne,
-ale místo Scarlet použije Le Rauxe a ten nemá střelné zbraně. V logu je pak
+Without the `Build_Release/scarlet-frames/` folder (PNG frames 0–101) the
+game does not crash, but uses Le Rauxe instead of Scarlet, and he has no
+ranged weapons. The log then says
 `Using Le Rauxe, failed to load scarlet-frames/...`.
 
-## Původ
+## Origin
 
-Postavu Scarlet (kresby v `Build_Release/scarlet-frames/`, 102 snímků
-160×128 PNG), lokální co-op i jeho současnou logiku vytvořil Codex
-(OpenAI) na zadání majitele projektu. Nejsou to data z původní hry. Logika
-je zatím prozatímní: ověřená smoke testem, ne dlouhým hraním.
+The Scarlet character (drawings in `Build_Release/scarlet-frames/`, 102
+frames of 160×128 PNG), local co-op and its current logic were created by
+Codex (OpenAI) at the project owner's request. They are not data from the
+original game. The logic is still provisional: verified by smoke tests, not
+by long play.
 
-Ilustraci projektu v `artwork/` (záhlaví README a náhled na GitHubu)
-vytvořil také Codex (OpenAI). Není z dat původní hry.
+The project illustration in `artwork/` (README header and GitHub preview)
+was also created by Codex (OpenAI). It is not from the original game's data.
 
-Hlas Scarlet (`assets-src/scarlet-voice/`, `Build_Release/scarlet-voice/`)
-vznikl syntézou v ElevenLabs (tarif Creator, komerční licence). Viz
-[SCARLET_HLASKY.md](SCARLET_HLASKY.md).
+Scarlet's voice (`assets-src/scarlet-voice/`, `Build_Release/scarlet-voice/`)
+was synthesised with ElevenLabs (Creator plan, commercial licence). See
+[SCARLET_VOICE.md](SCARLET_VOICE.md).
 
-## Ovládání
+## Controls
 
-**Claw (klávesnice):** šipky, mezerník skok, levý Ctrl útok, levý Alt
-střelba, stejně jako v původní hře.
+**Claw (keyboard):** arrows, Space to jump, left Ctrl to attack, left Alt to
+shoot, as in the original game.
 
-**Scarlet (gamepad, Xbox rozložení):**
+**Scarlet (gamepad, Xbox layout):**
 
-| Vstup | Akce |
+| Input | Action |
 |---|---|
-| levá páčka / D-pad | chůze, ↓ podřep, ↑ v klidu pohled nahoru, ↑↓ na lanech a žebřících |
-| A | skok, puštění lana. Každý čtvrtý skok je salto dopředu. Skok opačným směrem do 150 ms od běhu vyvolá salto vzad i mimo pořadí. |
-| X | útok na blízko. Na zemi náhodně sek / bodnutí / úder / kop, s ↓ nízký sek, ve vzduchu letecký sek. |
-| Y | střelba aktuální zbraní. Dynamit se nabíjí držením. |
-| LB | přepnutí zbraně (pistole → magie → dynamit) |
-| B nebo RB | blok, s ↓ nízký blok |
-| Back | bublina: Scarlet odletí ke Clawovi (viz „Bublina“) |
-| Start | otevře menu (pauzu), viz „Menu gamepadem“ |
+| left stick / d-pad | walk, ↓ duck, ↑ while standing looks up, ↑↓ on ropes and ladders |
+| A | jump, let go of a rope. Every fourth jump is a forward flip. Jumping the other way within 150 ms of running gives a backflip, out of turn. |
+| X | melee attack. On the ground a random slash / thrust / punch / kick, with ↓ a low slash, in the air an air slash. |
+| Y | shoot the current weapon. Dynamite charges while held. |
+| LB | switch weapon (pistol → magic → dynamite) |
+| B or RB | block, with ↓ a low block |
+| Back | bubble: Scarlet flies to Claw (see "Bubble") |
+| Start | opens the menu (pause), see "Gamepad in menus" |
 
-Poškození útoků na blízko (tabulka `GetMove` v `RauxControllableComponent.cpp`):
+Melee damage (the `GetMove` table in `RauxControllableComponent.cpp`):
 
-| Pohyb | Poškození | Šance na zemi |
+| Move | Damage | Chance on the ground |
 |---|---|---|
-| slash (sek) | 10 | 40 % |
-| thrust (bodnutí) | 15 | 25 % |
-| punch (úder) | 8 | 15 % |
-| kick (kop) | 14 | 20 % |
-| duckslash (nízký sek) | 5 | jen s ↓ |
-| airslash (sek ve vzduchu) | 20 | jen ve vzduchu |
+| slash | 10 | 40 % |
+| thrust | 15 | 25 % |
+| punch | 8 | 15 % |
+| kick | 14 | 20 % |
+| duckslash (low slash) | 5 | only with ↓ |
+| airslash | 20 | only in the air |
 
-S power-upem ohnivého, ledového nebo bleskového meče Scarlet vždy sekne a
-místo zásahu vystřelí projektil meče. S catnipem dává každý útok 100.
+With the fire, frost or lightning sword power-up Scarlet always slashes and
+fires the sword's projectile instead of hitting. With catnip every attack
+deals 100.
 
-### Zvuky útoků, střelby, kroků a dopadu
+### Sounds of attacks, shots, footsteps and landing
 
-Claw má zvuky zapsané přímo ve snímcích svých animací (`CLAW/ANIS/*.ANI`).
-Scarlet kreslí vlastní snímky, takže je musí pouštět kód
-(`PlayEffect` v `RauxControllableComponent.cpp`). Používá stejné soubory
-jako Claw, se stejným ztišením podle vzdálenosti od kamery:
+Claw's sounds are written into the frames of his animations
+(`CLAW/ANIS/*.ANI`). Scarlet draws her own frames, so code has to play them
+(`PlayEffect` in `RauxControllableComponent.cpp`). She uses the same files
+as Claw, with the same falloff by distance from the camera:
 
-| Akce | Zvuk | Kdy |
+| Action | Sound | When |
 |---|---|---|
-| sek, bodnutí, nízký sek, sek ve vzduchu | `SWORDSWISH` | začátek útoku |
-| úder | `LEFTSWING1` | zásah |
-| kop | `UPPERCUT1` | zásah |
-| ohnivý / ledový / bleskový meč | navíc `FIRESWORD` / `ICESWORD` / `LIGHTSWORD` | začátek útoku |
-| pistole | `GUNSHOT` | výstřel |
-| magie | `1002` | výstřel |
-| dynamit | `DYNATHRW` | hod |
-| pistole bez nábojů | `DRYGUNSHOT1` | místo výstřelu |
-| magie bez nábojů | `EMPTYMAGIC` | místo výstřelu |
-| chůze | `LEFTFOOT1`, `RIGHTFOOT1` | 5. a 10. snímek cyklu chůze (po 320 a 720 ms, pak každých 800 ms), jako `WALK.ANI` |
-| dopad z výšky nad `clawMinFallHeight` | `LAND` | dopad |
-| krátký dopad | `LEFTFOOT1` na hlasitost 150 | dopad, jako u Clawa |
+| slash, thrust, low slash, air slash | `SWORDSWISH` | attack start |
+| punch | `LEFTSWING1` | hit |
+| kick | `UPPERCUT1` | hit |
+| fire / frost / lightning sword | also `FIRESWORD` / `ICESWORD` / `LIGHTSWORD` | attack start |
+| pistol | `GUNSHOT` | shot |
+| magic | `1002` | shot |
+| dynamite | `DYNATHRW` | throw |
+| pistol without ammo | `DRYGUNSHOT1` | instead of the shot |
+| magic without ammo | `EMPTYMAGIC` | instead of the shot |
+| walking | `LEFTFOOT1`, `RIGHTFOOT1` | 5th and 10th frame of the walk cycle (after 320 and 720 ms, then every 800 ms), as in `WALK.ANI` |
+| landing from above `clawMinFallHeight` | `LAND` | landing |
+| short landing | `LEFTFOOT1` at volume 150 | landing, as for Claw |
 
-Dynamit bez nábojů je potichu, stejně jako u Clawa. Cesty jsou malými
-písmeny jako u animací. `ScarletVoice::IsClawLine` bere jako Clawovy
-hlášky jen čísla ve `/CLAW/SOUNDS/` velkými písmeny, takže `1002.wav`
-(magie) se nepočítá jako hláška a Scarlet ho nikdy neztlumí. V PvP za
-Le Rauxe hrají zvuky jeho vlastní animace a tohle se nepoužije.
+Dynamite without ammo is silent, as it is for Claw. The paths are lower case,
+as for animations. `ScarletVoice::IsClawLine` only counts upper-case numbered
+files in `/CLAW/SOUNDS/` as Claw's lines, so `1002.wav` (magic) is not taken
+for a line and Scarlet never silences it. In PvP as Le Rauxe his own
+animations play their sounds and none of this is used.
 
-## Výběr postavy v Single Player
+## Hero choice in Single Player
 
-V `Build_Release/openclaw-coop.exe` bez parametrů vyber **Single Player**,
-pak **Claw** nebo **Scarlet**. Výchozí volbou je Claw. Na stránce postav
-fungují zkratky **C** a **S**, šipky a Enter i běžné ovládání menu gamepadem.
-Potom zvol **New Game** nebo **Load Game**. Back či Escape z této nabídky
-vrací k výběru postavy.
+In `Build_Release/openclaw-coop.exe` without parameters choose
+**Single Player**, then **Claw** or **Scarlet**. Claw is the default. On the
+hero page the shortcuts **C** and **S**, arrows and Enter, and the usual
+gamepad menu controls all work. Then choose **New Game** or **Load Game**.
+Back or Escape from that menu returns to the hero choice.
 
-Obě postavy používají stejné sólo pozice a odemčené úrovně v `SAVES.XML`
-(nebo v souboru z konfigurace). Výběr platí pro rozehranou kampaň, včetně
-dalších úrovní. Do souboru pozic se nezapisuje. Checkpoint získaný s Clawem
-tedy můžeš načíst za Scarlet a naopak. Local Coop zůstává oddělený.
+Both heroes share the solo saves and unlocked levels in `SAVES.XML` (or the
+file from the configuration). The choice holds for the campaign in progress,
+including later levels. Nothing is written to the save file, so a checkpoint
+reached with Claw can be loaded as Scarlet and the other way round. Local
+Coop stays separate.
 
-Scarlet v sólu používá ovládání, fyziku, zásahy a zbraně prvního hráče.
-Hraje se na klávesnici jako za Clawa. Blok druhého hráče se do sólo
-ovládání nepřidává. Vpravo nahoře má Scarlet vlastní portrét.
-Hra vyžaduje všech 102 snímků `scarlet-frames/0.png` až `101.png`.
-Pokud některý nedokáže načíst, zapíše chybu do logu a použije Clawa.
+Solo Scarlet uses player one's controls, physics, hits and weapons. She is
+played on the keyboard like Claw. The second player's block is not added to
+the solo controls. Top right she has her own portrait. The game needs all
+102 frames `scarlet-frames/0.png` to `101.png`. If any fails to load, it
+logs an error and uses Claw.
 
-`UserInterface.cpp` přidává stránku `MenuPage_ChooseHero` mezi hlavní
-nabídku a původní stránku Single Player. `GameApp/Solo.h` drží volbu
-pro aktuální hru. Návrat do hlavního menu volbu vynuluje. V logu
-`[SOLO] Scarlet ready` potvrzuje načtení všech kreseb. Podrobnosti jsou
-v [animacích](SCARLET_ANIMACE.md) a [hláškách](SCARLET_HLASKY.md).
+`UserInterface.cpp` adds the `MenuPage_ChooseHero` page between the main
+menu and the original Single Player page. `GameApp/Solo.h` keeps the choice
+for the current game. Returning to the main menu resets it. The log line
+`[SOLO] Scarlet ready` confirms that all drawings loaded. Details are in
+[animations](SCARLET_ANIMATION.md) and [voice lines](SCARLET_VOICE.md).
 
-## Multiplayer v hlavní nabídce
+## Multiplayer in the main menu
 
-V `Build_Release` spusť `openclaw-coop.exe` bez parametrů a zvol
-**Multiplayer → Local Coop**. Položka **New Game** začne vybranou
-odemčenou úroveň od začátku. **Load Game** nabídne úroveň a její uložené
-checkpointy. Na začátku je přístupná La Roca. Dokončením úrovně se do
-co-op pozice zapíše začátek další (checkpoint 0), čímž se odemkne ve
-výběru. Kampaň podporuje úrovně 1 až 11.
+In `Build_Release` start `openclaw-coop.exe` without parameters and choose
+**Multiplayer → Local Coop**. **New Game** starts the selected unlocked level
+from the beginning. **Load Game** offers a level and its saved checkpoints.
+At first only La Roca is available. Finishing a level writes the start of
+the next one (checkpoint 0) into the co-op save, which unlocks it in the
+list. The campaign supports levels 1 to 11.
 
-**Back**, Escape nebo B vrací o stránku zpět. Z výběru úrovní se tak
-vrátíš do Local Coop, z něj do Multiplayer a potom do hlavního menu.
-**Online Coop** zatím ukazuje pouze neaktivní položky Host Game a Join Game.
-Podrobnosti jsou v [ONLINE.md](ONLINE.md).
+**Back**, Escape or B go one page back: from the level list to Local Coop,
+from there to Multiplayer and then to the main menu. **Online Coop** is
+described in [ONLINE.md](ONLINE.md).
 
-### Jak menu vybírá pozice
+### How the menu picks saves
 
-- `AddCampaignPages` v `UserInterface/UserInterface.cpp` rozšíří při načtení
-  soukromou kopii hlavního `MENU.XML`. Původní archiv zůstává beze změny.
-  Local Coop používá původní tlačítka New Game a Load Game a tytéž stránky
-  pro výběr úrovní a checkpointů. Pauza má samostatnou definici.
-- `BaseGameLogic::SelectCampaign` při změně režimu vytvoří nový
-  `GameSaveMgr` a načte `COOP-SAVES.XML` nebo původní soubor z konfigurace
-  (obvykle `SAVES.XML`). `RefreshCheckpointLock` při každém otevření stránky
-  znovu vyhodnotí podmínky `CheckpointReached`. Odemčení v jedné kampani
-  neodemkne druhou. V logu je cesta k pozicím a přechod mezi stránkami
-  pod značkou `[MENU]`.
-### Písmo a barvy menu
+- `AddCampaignPages` in `UserInterface/UserInterface.cpp` extends a private
+  copy of the main `MENU.XML` on load. The original archive stays unchanged.
+  Local Coop uses the original New Game and Load Game buttons and the same
+  level and checkpoint pages. The pause menu has its own definition.
+- `BaseGameLogic::SelectCampaign` creates a new `GameSaveMgr` when the mode
+  changes and loads `COOP-SAVES.XML` or the original file from the
+  configuration (usually `SAVES.XML`). `RefreshCheckpointLock` re-evaluates
+  the `CheckpointReached` conditions each time a page opens. Unlocking in one
+  campaign does not unlock the other. The log shows the save path and page
+  changes under `[MENU]`.
 
-V hlavním menu otevře **M** nabídku Multiplayer. Podtržená písmena
-**L** a **O** v ní otevírají Local Coop a Online Coop.
+### Menu font and colours
 
-`MenuLabel` v `UserInterface/UserInterface.cpp` načte původní nadpis
-`MULTIPLAYER/010_TITLE.PCX` a pro nové názvy skládá písmena z obrázků
-v `STATES/MENU/IMAGES/MAIN/` uvnitř hráčova `CLAW.REZ`. Tabulky
-`headings` a `buttons` obsahují souřadnice písmen pro nadpisy (29 px)
-a tlačítka (22 px). Zlaté stínování je součástí písmen. Stín je posunutý
-o 2 px doprava a dolů. U vybrané položky se místo stínu dopočítá záře
-podle palety zvýrazněného Load Game, do vzdálenosti přibližně 4 px.
+In the main menu **M** opens Multiplayer. The underlined letters **L** and
+**O** there open Local Coop and Online Coop.
 
-Neaktivní Host Game a Join Game používají hnědou paletu a slovo GAME
-z původní neaktivní položky Game Lobby. J je složené z tahů U. Mezery,
-záře a podtržení nových názvů jsou rekonstruované. Vše vzniká v paměti
-při načtení menu. Grafika původní hry zůstává v licencovaném archivu
-hráče, do repozitáře se žádné obrázky z něj nepřidávají.
+`MenuLabel` in `UserInterface/UserInterface.cpp` loads the original
+`MULTIPLAYER/010_TITLE.PCX` heading and builds the new labels from letter
+images in `STATES/MENU/IMAGES/MAIN/` inside the player's `CLAW.REZ`. The
+`headings` and `buttons` tables hold letter coordinates for headings (29 px)
+and buttons (22 px). The gold shading is part of the letters. The shadow is
+offset 2 px right and down. On the selected item a glow is computed instead
+of the shadow, from the palette of the highlighted Load Game, out to about
+4 px.
 
-Pro kontrolu přepínání použij dvě kampaně s rozdílným postupem. Otevři
-New Game postupně v Local Coop, Single Player a znovu v Local Coop bez
-restartu hry. V každé nabídce musí být přístupné pouze její úrovně.
-V Load Game zkontroluj také návrat na konkrétní checkpoint.
+Disabled items use the brown palette and the word GAME from the original
+disabled Game Lobby item. J is built from strokes of U. Spacing, glow and
+underlines of the new labels are reconstructed. Everything is made in memory
+when the menu loads. The original game's graphics stay in the player's
+licensed archive; no images from it are added to the repository.
 
-## Menu gamepadem
+To check switching, use two campaigns with different progress. Open
+New Game in Local Coop, Single Player and Local Coop again without
+restarting. Each menu must offer only its own levels. In Load Game check the
+return to a specific checkpoint as well.
 
-Menu ve hře znají jen klávesy. `Gamepad::PumpMenuKeys` (`Util/Gamepad.cpp`)
-proto každý snímek před čtením událostí vloží do fronty SDL klávesy,
-které by poslala klávesnice. Volá se z hlavní smyčky v `BaseGameApp.cpp`.
-Ovládá to první gamepad, tedy ten Scarletin.
+## Gamepad in menus
 
-| Tlačítko | V menu | Ve hře |
+The game's menus only understand keys. `Gamepad::PumpMenuKeys`
+(`Util/Gamepad.cpp`) therefore queues, every frame before events are read,
+the SDL key events a keyboard would send. It is called from the main loop in
+`BaseGameApp.cpp`. The first gamepad, Scarlet's, drives it.
+
+| Button | In a menu | In play |
 |---|---|---|
-| levá páčka, D-pad ↑↓ | šipky nahoru a dolů | (Scarlet) |
-| levá páčka, D-pad ←→ | šipky doleva a doprava (posuvníky hlasitosti) | (Scarlet) |
-| A | Enter: potvrzení | (Scarlet) |
-| B | Escape: zpět | (Scarlet) |
-| Start | ve hře Escape (zavře menu nebo jde o stránku zpět), mimo level Enter | Escape: otevře menu |
+| left stick, d-pad ↑↓ | up and down arrows | (Scarlet) |
+| left stick, d-pad ←→ | left and right arrows (volume sliders) | (Scarlet) |
+| A | Enter: confirm | (Scarlet) |
+| B | Escape: back | (Scarlet) |
+| Start | in a level Escape (closes the menu or goes one page back), outside a level Enter | Escape: opens the menu |
 
-- Menu je aktivní, když hra není ve stavu `GameState_IngameRunning`
-  (hlavní menu, skóre po levelu, filmečky) nebo když je ve hře otevřené
-  menu (`HumanView::IsIngameMenuVisible`).
-- Držený směr se opakuje: první posun hned, další po 400 ms, pak každých
-  130 ms (`MENU_REPEAT_DELAY_MS`, `MENU_REPEAT_INTERVAL_MS`). Menu samo
-  opakované klávesy (`repeat`) ignoruje.
-- Menu má vlastní paměť stisknutých tlačítek, oddělenou od Scarlet. Stisk
-  v menu tak Scarlet „nesní“ a naopak. Když je menu otevřené, gamepad se
-  čte přes `Gamepad::Read`, aby Scarlet po zavření menu nebrala ještě
-  držené A jako nový skok.
-- B v menu je jen tlačítko B, ne RB, i když RB ve hře taky blokuje.
-- V hlavním menu B na první stránce vede na dotaz na ukončení hry, stejně
-  jako Escape na klávesnici.
+- The menu is active when the game is not in `GameState_IngameRunning`
+  (main menu, score screen, cutscenes) or when the in-game menu is open
+  (`HumanView::IsIngameMenuVisible`).
+- A held direction repeats: the first move at once, the next after 400 ms,
+  then every 130 ms (`MENU_REPEAT_DELAY_MS`, `MENU_REPEAT_INTERVAL_MS`). The
+  menu itself ignores repeated keys (`repeat`).
+- The menu keeps its own record of held buttons, separate from Scarlet's, so
+  a press in the menu is never "eaten" from Scarlet or the other way round.
+  While the menu is open the pad is read through `Gamepad::Read`, so that
+  after the menu closes Scarlet does not take a still-held A for a new jump.
+- B in a menu is only the B button, not RB, although RB also blocks in play.
+- On the first page of the main menu B leads to the quit prompt, like Escape
+  on the keyboard.
 
-## Pravidla týmu
+## Team rules
 
-- **Žádná palba do vlastních.** Útoky Clawa a Scarlet se navzájem
-  nezraňují (`AreaDamageComponent::VOnApply`).
-- **Sdílené sbírání.** Když Scarlet sebere poklad, munici, život, checkpoint,
-  warp nebo konec levelu, hra to započítá Clawovi jako vedoucímu kampaně.
-  Zdraví a předměty se zásahem do plochy (`ApplyToCollector()`) si nechá
-  Scarlet. Mrtvá Scarlet nesbírá nic. Každý předmět jde sebrat jen jednou
-  pro celý tým (`m_CollectedByTeam`).
-- **Sdílená munice.** Scarlet střílí z Clawovy zásoby. Pistole, magie a
-  dynamit jsou jedna společná hromádka.
-- **Power-upy.** Power-up sebraný Clawem dostane i Scarlet (catnip
-  zrychlení, neviditelnost, nezranitelnost, meče).
-- **Smrt Scarlet.** Leží 2,5 s (`reviveMs`), pak se vrátí v bublině
-  s plným zdravím. Životy se jí neodečítají.
-- **Smrt Clawa** funguje jako v sólo hře (checkpoint, ztráta života).
-  Scarlet se s ním přesune na checkpoint.
-- **Okamžité přemístění (regroup).** Kde obraz stejně přeskočí, se Scarlet
-  objeví rovnou vedle Clawa, bez bubliny:
-  - na začátku levelu, jakmile Claw stojí na zemi,
-  - když Claw projde warpem (teleport s efektem přes obrazovku),
-  - když Claw zemře (po jeho respawnu na checkpointu),
-  - když Claw spustí intro bosse.
+- **No friendly fire.** Claw's and Scarlet's attacks never hurt each other
+  (`AreaDamageComponent::VOnApply`).
+- **Shared pickups.** When Scarlet picks up treasure, ammo, a life, a
+  checkpoint, a warp or the end of a level, the game credits Claw as the
+  campaign leader. Health and items applied to the collector
+  (`ApplyToCollector()`) stay with Scarlet. Dead Scarlet picks up nothing.
+  Each item can be taken only once by the team (`m_CollectedByTeam`).
+- **Shared ammo.** Scarlet shoots from Claw's supply. Pistol, magic and
+  dynamite are one shared pool.
+- **Power-ups.** A power-up Claw picks up also goes to Scarlet (catnip speed,
+  invisibility, invulnerability, swords).
+- **Scarlet's death.** She lies down for 2.5 s (`reviveMs`), then comes back
+  in a bubble with full health. She loses no lives.
+- **Claw's death** works as in the solo game (checkpoint, a life lost).
+  Scarlet moves to the checkpoint with him.
+- **Instant placement (regroup).** Where the picture cuts anyway, Scarlet
+  appears right next to Claw, without a bubble:
+  - at the start of a level, once Claw stands on the ground,
+  - when Claw goes through a warp (teleport with a screen effect),
+  - when Claw dies (after his respawn at the checkpoint),
+  - when Claw starts a boss intro.
 
-  Přemístění proběhne, až Claw stojí na pevné zemi. Místo vedle něj hledá
-  `FindSpotBeside`: zkouší vzdálenosti 68, 48 a 96 px, nejdřív na straně,
-  odkud Scarlet přichází. U každého místa paprskem ověří, že mezi nimi není
-  zeď a pod Scarlet je podlaha. Když žádné nevyhoví, postaví ji přímo na
-  Clawovu pozici.
+  The placement happens once Claw stands on solid ground. `FindSpotBeside`
+  looks for a spot next to him: it tries 68, 48 and 96 px, first on the side
+  Scarlet comes from. For each spot a raycast checks that no wall is between
+  them and that there is floor under Scarlet. If none fits, she is put right
+  at Claw's position.
 
-## Kamera
+## Camera
 
-Inspirace: co-op kamery nových 2D her Mario (New Super Mario Bros. Wonder a
-starší díly „New“). Od nich jsou převzaté čtyři zásady:
+Inspiration: the co-op cameras of the modern 2D Mario games (New Super Mario
+Bros. Wonder and the earlier "New" games). Four principles come from them:
 
-1. **Jeden společný obraz.** Kamera míří doprostřed mezi Clawa a Scarlet.
-2. **Vedoucí nikdy nevypadne z obrazu.** Claw zůstane vždy aspoň 96 px od
-   bočních okrajů a 80 px od horního a dolního (`LEADER_MARGIN_X/Y`). Když
-   jsou hráči od sebe dál, než se vejde do obrazu, kamera drží Clawa a
-   z obrazu vypadne Scarlet. Claw je vedoucí kampaně: sbírá, ukládá
-   checkpointy, jeho smrt stojí život.
-3. **Výška se drží podlahy.** Kamera nesleduje každý skok. Pro každého
-   hráče si pamatuje výšku, kde naposledy stál (nebo visel na laně či
-   žebříku). Skok s výškou nehne. Pád pod ni kamera sleduje hned.
-   Výstup nad ni sleduje, až když je hráč víc než 22 % výšky obrazovky nad
-   ní (`FLOOR_LOCK_BAND`).
-4. **Kdo zůstane mimo obraz, vrátí se v bublině**, místo aby umřel nebo
-   se přenesl mimo dohled (viz další oddíl).
+1. **One shared view.** The camera aims halfway between Claw and Scarlet.
+2. **The leader never leaves the view.** Claw always stays at least 96 px
+   from the side edges and 80 px from the top and bottom
+   (`LEADER_MARGIN_X/Y`). When the players are further apart than the view
+   can hold, the camera keeps Claw and Scarlet drops out of the view. Claw
+   leads the campaign: he collects, saves checkpoints, and his death costs a
+   life.
+3. **Height holds to the floor.** The camera does not follow every jump. For
+   each player it remembers the height where they last stood (or hung on a
+   rope or ladder). A jump does not move the height. A fall below it is
+   followed at once. A climb above it is followed only once the player is
+   more than 22 % of the screen height above it (`FLOOR_LOCK_BAND`).
+4. **Whoever is left out of the view comes back in a bubble**, instead of
+   dying or being moved out of sight (see the next section).
 
-Pohyb kamery je vyhlazený (`CameraNode::SetViewPosition` v
-`SceneNodes.cpp`). Vodorovně urazí asi dvě třetiny cesty k cíli za 90 ms,
-svisle za 140 ms. Když cíl skočí o víc než 90 % obrazovky (warp, respawn,
-začátek levelu), kamera přeskočí rovnou, stejně jako v sólo hře.
+Camera movement is eased (`CameraNode::SetViewPosition` in
+`SceneNodes.cpp`). Horizontally it covers about two thirds of the way to the
+target in 90 ms, vertically in 140 ms. When the target jumps by more than
+90 % of the screen (warp, respawn, level start), the camera cuts straight
+there, as in the solo game.
 
-Kam má kamera mířit, počítá `UpdateCameraFocus` v
-`RauxControllableComponent.cpp` a ukládá do `Coop().cameraFocus`.
-`CameraNode` jen plynule dojíždí. Scarlet kameru netahá, když je v bublině,
-leží mrtvá nebo běží intro bosse. Když Claw umírá, přebírá řízení původní
-kamera. Pohled nahoru a dolů a posun kamery při intru bosse fungují jako
-dřív, protože se přičítají zvlášť (`m_CameraOffset`).
+Where the camera should aim is computed by `UpdateCameraFocus` in
+`RauxControllableComponent.cpp` and stored in `Coop().cameraFocus`.
+`CameraNode` only eases toward it. Scarlet does not pull the camera while
+she is in a bubble, lies dead, or a boss intro runs. While Claw dies the
+original camera takes over. Looking up and down and the camera shift of a
+boss intro work as before, because they are added separately
+(`m_CameraOffset`).
 
-Proč chybí **oddálení (zoom)**, které mají starší „New“ Maria: engine kreslí
-celý obraz v jednom měřítku (`g_pApp->GetScale()`), včetně HUD a ořezu
-projektilů mimo obraz (`IntersectsWithPoint`). Zoom by znamenal přepsat
-vykreslování. Wonder se bez něj obejde a Scarlet ho nahrazuje bublina.
+Why there is no **zoom out**, which the older "New" Mario games have: the
+engine draws the whole picture at one scale (`g_pApp->GetScale()`), including
+the HUD and culling of off-screen projectiles (`IntersectsWithPoint`). Zoom
+would mean rewriting rendering. Wonder does without it, and for Scarlet the
+bubble replaces it.
 
-## Bublina
+## Bubble
 
-Scarlet se dostane do bubliny, když:
+Scarlet goes into a bubble when:
 
-- je mimo obraz déle než 1 s (`OFFSCREEN_BUBBLE_MS`). Mimo obraz je, když
-  je o víc než 24 px za bočním okrajem nebo 48 px za horním či dolním.
-  Vteřina odpustí skok, který vykoukne nad obraz.
-- hráč stiskne **Back**,
-- skončí její oživení po smrti (`reviveMs`). V tom případě dostane i plné
-  zdraví.
+- she is out of the view for more than 1 s (`OFFSCREEN_BUBBLE_MS`). She is
+  out of the view when she is more than 24 px past a side edge or 48 px past
+  the top or bottom. The second forgives a jump that peeks above the view.
+- the player presses **Back**,
+- her revive after death ends (`reviveMs`). In that case she also gets full
+  health.
 
-V bublině:
+In the bubble:
 
-- její tělo v Box2D je vypnuté (`VDeactivate`). Nemá žádné kontakty: zdi,
-  nepřátele, předměty ani smrtící dlaždice.
-- je nezranitelná a ovladač nic nedělá,
-- vlétne do obrazu z jeho okraje (48 px dovnitř), aby byl let vidět,
-- letí ke Clawovi rychlostí 0,22 px/ms plus 0,3 % vzdálenosti za ms.
-  Dlouhá i krátká cesta tak trvají podobně dlouho.
-- dokud je Claw ve vzduchu, vznáší se za ním a nad ním (56 px vedle,
-  70 px výš),
-- je poloprůhledná a kolem ní se kreslí pulzující modrá koule s odleskem
-  (`SDL2ActorSceneNode::VRender`). V HUD je napsáno `BUBBLE`.
+- her Box2D body is switched off (`VDeactivate`). It has no contacts: walls,
+  enemies, items or death tiles.
+- she is invulnerable and the controller does nothing,
+- she flies into the view from its edge (48 px inside), so the flight is
+  seen,
+- she flies toward Claw at 0.22 px/ms plus 0.3 % of the distance per ms, so
+  long and short trips take about as long,
+- while Claw is in the air she hovers behind and above him (56 px beside,
+  70 px higher),
+- she is semi-transparent and a pulsing blue ball with a highlight is drawn
+  around her (`SDL2ActorSceneNode::VRender`). The HUD says `BUBBLE`.
 
-Bublina praskne, když Claw stojí na zemi, trvá aspoň 600 ms a Scarlet je do
-20 px od místa vedle něj (`FindSpotBeside`). Pak:
+The bubble pops when Claw stands on the ground, it has lasted at least
+600 ms and Scarlet is within 20 px of the spot next to him
+(`FindSpotBeside`). Then:
 
-- se tělo zase zapne,
-- Scarlet stojí vedle Clawa,
-- dostane 1 s nezranitelnosti, aby nedopadla rovnou do rány.
+- the body is switched on again,
+- Scarlet stands next to Claw,
+- she gets 1 s of invulnerability, so she does not land straight in a hit.
 
-Když během bubliny přijde okamžité přemístění (warp, Clawova smrt), bublina
-praskne rovnou na novém místě.
+If an instant placement comes during a bubble (warp, Claw's death), the
+bubble pops right at the new spot.
 
-V logu: `[COOP] Scarlet bubble (off-screen|button|revive) at ...`, pak
-`[COOP] Scarlet regrouped at ...` a `[COOP] Scarlet bubble popped at ...`.
+In the log: `[COOP] Scarlet bubble (off-screen|button|revive) at ...`, then
+`[COOP] Scarlet regrouped at ...` and `[COOP] Scarlet bubble popped at ...`.
 
 ## HUD
 
-Scarlet má svůj panel vlevo nahoře, Claw vpravo. Uprostřed je společné
-skóre s truhlou a pod ním stopky dočasné schopnosti. V sólu a PvP zůstává
-původní rozložení.
+Scarlet's panel is top left, Claw's top right. In the middle is the shared
+score with the chest and, under it, the timer of a temporary power. Solo and
+PvP keep the original layout.
 
-- Srdce ukazuje vlastní zdraví každé postavy. Ikona pod ním odpovídá zbrani,
-  kterou si daný hráč zvolil. Oba čerpají ze stejných zásob munice.
-- U portrétů je stejný počet zbývajících životů kampaně. Život se odečte
-  při smrti Clawa. Pod portrétem Scarlet se při její smrti odpočítávají
-  sekundy do návratu. Další stavy jsou `BUBBLE` při návratu v bublině,
-  `THROW...` při přípravě hodu a `PAD` při odpojeném ovladači.
-- `ScreenElementHUD::DrawPartner` v `GameHUD.cpp` používá původní číslice
-  hry. `SDL2HUDSceneNode::DrawIcon` zrcadlí ikony bez obracení číslic.
-  `HumanView::AmmoUpdatedDelegate` aktualizuje munici i během bubliny.
-- Portrét Scarlet je výřez z existujícího projektového spritu
-  `Build_Release/scarlet-frames/0.png` od bodu (63, 19) o velikosti 35 × 27 px.
-  Hra jej otočí směrem doprostřed obrazovky a vykreslí na 22 × 18 px.
-  Platí stejné licenční podmínky jako pro zdrojový sprite. Žádná nová
-  externí grafika se nepřidává.
+- The heart shows each character's own health. The icon under it matches the
+  weapon that player has chosen. Both draw from the same ammo supply.
+- The portraits show the same number of campaign lives left. A life is lost
+  when Claw dies. Under Scarlet's portrait the seconds to her return count
+  down while she is dead. Other states are `BUBBLE` while she returns in a
+  bubble, `THROW...` while she winds up a throw and `PAD` when the controller
+  is unplugged.
+- `ScreenElementHUD::DrawPartner` in `GameHUD.cpp` uses the game's original
+  digits. `SDL2HUDSceneNode::DrawIcon` mirrors icons without mirroring the
+  digits. `HumanView::AmmoUpdatedDelegate` updates ammo during a bubble too.
+- Scarlet's portrait is a crop of the project's existing sprite
+  `Build_Release/scarlet-frames/0.png` from (63, 19), 35 × 27 px. The game
+  turns it toward the middle of the screen and draws it at 22 × 18 px. The
+  same licence terms as for the source sprite apply. No new external
+  graphics are added.
 
-## Ukládání
+## Saving
 
-Checkpoint uložený v co-opu má navíc `ScarletHealth` a `ScarletWeapon`
-(`GameSaves.h`, `SetPartner`). Po načtení dostane Scarlet uložené zdraví a
-zbraň a objeví se na místě, kde začíná Claw. Chyby při ukládání se nově
-zapisují do logu.
+A checkpoint saved in co-op also holds `ScarletHealth` and `ScarletWeapon`
+(`GameSaves.h`, `SetPartner`). After loading, Scarlet gets the saved health
+and weapon and appears where Claw starts. Save errors are now logged.
 
-## Jak je to postavené
+## How it is built
 
-| Kde | Co |
+| Where | What |
 |---|---|
-| `Engine/GameApp/Coop.h` | `CoopSession`, jediné místo se stavem co-opu (singleton `Coop()`). Drží jen ID a hodnoty, žádné ukazatele na actory ani textury, aby po unloadu levelu nic nevisílo. |
-| `Engine/GameApp/BaseGameApp.cpp` | Parametry `--coop*` a `--pvp-scarlet`. |
-| `Engine/Util/Converters.cpp` | Při načtení levelu v co-opu zavolá `ResetLevel()` a přidá druhého hráče (`CreatePlayerRauxActor`) na start levelu. |
-| `Engine/GameApp/BaseGameLogic.cpp` | Po spawnu Clawa zapíše `claw`, nastaví Scarlet zdraví a zbraň z checkpointu, teleportuje ji a nastaví `ready`. Obsahuje i hledání checkpointu pro `--coop-continue`. |
-| `Engine/Actor/Components/RauxControllableComponent.cpp` | Ovladač druhého hráče, společný pro PvP i co-op: `UpdateCoop` (regroup, oživení, mimo obraz), `UpdateCameraFocus` (kam míří kamera), `StartBubble` / `UpdateBubble` / `EndBubble`, `FindSpotBeside`, `Rejoin`, `UpdateRanged` (střelba), pózy Scarlet. Všechny konstanty kamery a bubliny jsou pojmenované nahoře v souboru. |
-| `Engine/Actor/Components/RenderComponent.*`, `Scene/ActorSceneNode.cpp` | `SetPoseOverride(image, angle)`: kreslení vlastního snímku (Scarlet) místo animace z REZ, včetně natočení. Kreslení bubliny. |
-| `Engine/Scene/SceneNodes.*` | `CameraNode`: plynulé dojíždění kamery na `Coop().cameraFocus`. |
-| `ClawGameLogic.cpp` | Checkpoint sebraný Scarlet se připíše Clawovi. Power-up se zrcadlí na Scarlet. Intro bosse spustí regroup. |
-| `PickupComponent.*` | Sdílené sbírání (viz výše). |
-| `AreaDamageComponent.cpp` | Žádná palba do vlastních. |
-| `EnemyAIStateComponent.cpp` | Nepřátelé pronásledují a útočí i na Scarlet. Útoky naskrčené postavy se kontrolují přes `GetController()->IsDucking()`. |
-| `RopeComponent.cpp`, `PhysicsComponent.*` | Lana a žebříky přes obecný `ControllableComponent`, ne jen Clawa. |
-| `SoundTriggerComponent.cpp`, `LocalAmbientSoundComponent.cpp`, `BossStagerTriggerComponent.cpp` | Zvukové triggery a spouštěč bosse reagují jen na Clawa, aby se hlášky a intro nespouštěly dvakrát. |
-| `PhysicsContactListener.cpp` | Rozpadající se kolíky (crumbling pegs) berou Scarlet jako Clawa. |
-| `ClawPhysics.cpp` | Druhý hráč nekoliduje s neviditelnými kontrolery (`InvisibleController`), ani po změně velikosti. |
-| `Engine/GameApp/ScarletVoice.*` | Hlášky Scarlet: hledání souborů, výběr, přehrávání. Napojení je popsané v SCARLET_HLASKY.md. Rozhovory Clawa a Scarlet (`Converse`) popisuje DIALOGY_PRAVIDLA.md. |
-| `Resource/Loaders/WavLoader.cpp` | Cesta bez úvodního `/` se načte jako WAV z disku (hlášky Scarlet). |
-| `Util/Gamepad.*` | Tlačítka LB (`bNextWeapon`) a Back (`bRegroup`, spouští bublinu). `PumpMenuKeys`: ovládání menu gamepadem. |
-| `UserInterface/HumanView.h` | `IsIngameMenuVisible()` pro ovládání menu gamepadem. |
+| `Engine/GameApp/Coop.h` | `CoopSession`, the one place holding co-op state (singleton `Coop()`). It keeps only IDs and values, no pointers to actors or textures, so nothing dangles after a level unloads. |
+| `Engine/GameApp/BaseGameApp.cpp` | The `--coop*` and `--pvp-scarlet` parameters. |
+| `Engine/Util/Converters.cpp` | On a co-op level load calls `ResetLevel()` and adds the second player (`CreatePlayerRauxActor`) at the level start. |
+| `Engine/GameApp/BaseGameLogic.cpp` | After Claw spawns, stores `claw`, sets Scarlet's health and weapon from the checkpoint, teleports her and sets `ready`. Also holds the checkpoint search for `--coop-continue`. |
+| `Engine/Actor/Components/RauxControllableComponent.cpp` | The second player's controller, shared by PvP and co-op: `UpdateCoop` (regroup, revive, off-screen), `UpdateCameraFocus` (where the camera aims), `StartBubble` / `UpdateBubble` / `EndBubble`, `FindSpotBeside`, `Rejoin`, `UpdateRanged` (shooting), Scarlet's poses. All camera and bubble constants are named at the top of the file. |
+| `Engine/Actor/Components/RenderComponent.*`, `Scene/ActorSceneNode.cpp` | `SetPoseOverride(image, angle)`: draws an own frame (Scarlet) instead of a REZ animation, with rotation. Draws the bubble. |
+| `Engine/Scene/SceneNodes.*` | `CameraNode`: eases the camera to `Coop().cameraFocus`. |
+| `ClawGameLogic.cpp` | A checkpoint taken by Scarlet is credited to Claw. Power-ups are mirrored to Scarlet. A boss intro starts a regroup. |
+| `PickupComponent.*` | Shared pickups (see above). |
+| `AreaDamageComponent.cpp` | No friendly fire. |
+| `EnemyAIStateComponent.cpp` | Enemies chase and attack Scarlet too. Attacks on a ducking character are checked through `GetController()->IsDucking()`. |
+| `RopeComponent.cpp`, `PhysicsComponent.*` | Ropes and ladders through the general `ControllableComponent`, not only Claw. |
+| `SoundTriggerComponent.cpp`, `LocalAmbientSoundComponent.cpp`, `BossStagerTriggerComponent.cpp` | Sound triggers and the boss stager react only to Claw, so lines and intros do not start twice. |
+| `PhysicsContactListener.cpp` | Crumbling pegs treat Scarlet like Claw. |
+| `ClawPhysics.cpp` | The second player does not collide with invisible controllers (`InvisibleController`), also after a resize. |
+| `Engine/GameApp/ScarletVoice.*` | Scarlet's voice lines: finding the files, choosing, playing. The wiring is described in SCARLET_VOICE.md. The Claw and Scarlet conversations (`Converse`) are described in DIALOGUE_RULES.md. |
+| `Resource/Loaders/WavLoader.cpp` | A path without a leading `/` is loaded as a WAV from disk (Scarlet's lines). |
+| `Util/Gamepad.*` | The LB (`bNextWeapon`) and Back (`bRegroup`, starts the bubble) buttons. `PumpMenuKeys`: gamepad in menus. |
+| `UserInterface/HumanView.h` | `IsIngameMenuVisible()` for the gamepad in menus. |
 
-Příznaky v `CoopSession`:
+Flags in `CoopSession`:
 
-- `enabled`: co-op je zapnutý pro celé spuštění hry.
-- `ready`: Claw i Scarlet v aktuálním levelu existují a jsou propojené.
-  Dokud není `ready`, co-op logika nic nedělá. Shazuje se v `ResetLevel()`
-  při každém načtení levelu.
-- `regroup`: žádost o okamžité přemístění. Splní ji `UpdateCoop`, jakmile
-  Claw stojí na zemi.
-- `bubble`: Scarlet je v bublině.
-- `cameraFocus`, `cameraFocusValid`: kam má mířit společná kamera.
-  Neplatný znamená, že kamera sleduje jen Clawa.
-- `bossIntro`: běží intro bosse. Kamera se nerozpůlí a vstup z gamepadu
-  se ignoruje (Scarlet stojí).
+- `enabled`: co-op is on for the whole run of the game.
+- `ready`: Claw and Scarlet both exist in the current level and are linked.
+  Until it is `ready`, the co-op logic does nothing. Cleared in
+  `ResetLevel()` on every level load.
+- `regroup`: a request for instant placement. `UpdateCoop` carries it out
+  once Claw stands on the ground.
+- `bubble`: Scarlet is in a bubble.
+- `cameraFocus`, `cameraFocusValid`: where the shared camera should aim.
+  Invalid means the camera follows Claw only.
+- `bossIntro`: a boss intro is running. The camera does not split and
+  gamepad input is ignored (Scarlet stands).
 
-## Testování
+## Testing
 
 ```powershell
 cd C:\Users\artic\captain-claw-coop
-& .\test-coop.ps1                    # všechny levely 1–11, 20 s každý
+& .\test-coop.ps1                    # all levels 1–11, 20 s each
 & .\test-coop.ps1 -Levels 1,2 -Seconds 10
 ```
 
-Skript pro každý level vytvoří dočasnou kopii `Build_Release`, vygeneruje
-`COOP-SAVES.XML` s checkpointem v daném levelu a spustí `--coop-continue`.
-V logu pak hledá:
+For each level the script makes a temporary copy of `Build_Release`,
+generates `COOP-SAVES.XML` with a checkpoint in that level and starts
+`--coop-continue`. In the log it then looks for:
 
-- `[COOP] Level n at`, tedy že level se načetl a Scarlet se propojila,
-- `[COOP] Scarlet regrouped`, tedy že proběhl úvodní regroup,
-- žádný `CRASH` ani `FATAL`.
+- `[COOP] Level n at`, i.e. the level loaded and Scarlet was linked,
+- `[COOP] Scarlet regrouped`, i.e. the opening regroup happened,
+- no `CRASH` and no `FATAL`.
 
-Skript spouštěj přes `& .\test-coop.ps1`. Při `powershell -File` se
-`-Levels 1,2` načte jako číslo 12.
+Run the script as `& .\test-coop.ps1`. With `powershell -File`, `-Levels 1,2`
+is read as the number 12.
 
-Skript ověří jen to, že se level načte a nespadne. Hratelnost (souboje,
-lana, bossy) musí vyzkoušet člověk s gamepadem.
+The script only checks that a level loads and does not crash. Gameplay
+(fights, ropes, bosses) has to be tried by a person with a gamepad.
 
-Bublina mimo obraz se dá ověřit i bez gamepadu. Spusť `coop.bat` a
-s Clawem utíkej doprava. Za zdí u startu levelu 1 je potřeba přeskočit
-schod. Scarlet bez ovladače zůstane stát, vypadne z obrazu a po vteřině
-přiletí v bublině. V logu se objeví `bubble (off-screen)` a `bubble popped`.
+The off-screen bubble can be checked without a gamepad. Start `coop.bat` and
+run right with Claw. Behind the wall at the start of level 1 a step has to be
+jumped. Scarlet without a controller stays put, drops out of the view and
+flies in a bubble after a second. The log shows `bubble (off-screen)` and
+`bubble popped`.
 
-## Známá omezení a otevřené otázky
+## Known limits and open questions
 
-- Gamepad je jen jeden (index 0) a patří Scarlet. Claw na gamepadu zatím
-  hrát nejde.
-- Náhodné útoky a regroup používají `rand()`. Pro online režim bude potřeba
-  rozhodovat je jen na hostiteli.
-- Náhledové obrázky (`Build_Release/*preview*.png`, `scarlet.png`,
-  `scarlet-combat.png`, `scarlet-animations.html`) jsou pracovní pomůcky,
-  ne data hry. Jsou v `.gitignore` a zůstávají jen lokálně.
+- There is one gamepad (index 0) and it belongs to Scarlet. Claw cannot be
+  played on a gamepad yet.
+- Random attacks and the regroup use `rand()`. For online play they must be
+  decided on the host only.
+- Preview images (`Build_Release/*preview*.png`, `scarlet.png`,
+  `scarlet-combat.png`, `scarlet-animations.html`) are working aids, not game
+  data. They are in `.gitignore` and stay local.
 
-## Historie změn
+## Changelog
 
-- **2026-12-19:** Zapsán původ ilustrace v `artwork/` (Codex).
+- **2026-12-19:** Documentation translated to English, as everything
+  published on GitHub is. SCARLET_HLASKY.md is now SCARLET_VOICE.md,
+  SCARLET_ANIMACE.md is SCARLET_ANIMATION.md, DIALOGY.md is DIALOGUES.md and
+  DIALOGY_PRAVIDLA.md is DIALOGUE_RULES.md.
 
-- **2026-12-19:** Claw a Scarlet spolu mluví: 31 krátkých rozhovorů
-  (začátek a konec levelu, nečinnost, pád, boss, záchrana, ukradené
-  zabití, týmový útok, málo zdraví, společné lano). Texty v DIALOGY.md,
-  pravidla v DIALOGY_PRAVIDLA.md.
+- **2026-12-19:** Origin of the artwork in `artwork/` recorded (Codex).
 
-- **2026-12-19:** Single Player nabízí výběr Clawa nebo Scarlet před novou
-  hrou i načtením pozice. Postup zůstává společný pro obě sólo postavy.
+- **2026-12-19:** Claw and Scarlet talk to each other: 31 short
+  conversations (level start and end, idling, a fall, a boss, a rescue, a
+  stolen kill, a team attack, low health, a shared rope). Texts in
+  DIALOGUES.md, rules in DIALOGUE_RULES.md.
 
-- **2026-12-19:** Scarlet se při saltu otáčí dopředu ve směru odrazu.
-  Rychlý obrat se skokem spouští salto vzad. Obě animace popisuje
-  [SCARLET_ANIMACE.md](SCARLET_ANIMACE.md).
+- **2026-12-19:** Single Player offers Claw or Scarlet before a new game and
+  before loading a save. Progress stays shared by both solo heroes.
 
-- **2026-12-19:** Menu Multiplayer používá původní grafiku a paletu z PCX.
-  Podtržené klávesy L a O otevírají příslušné stránky.
+- **2026-12-19:** Scarlet's flip turns forward in the direction of the jump.
+  A quick turn into a jump starts a backflip. Both animations are described
+  in [SCARLET_ANIMATION.md](SCARLET_ANIMATION.md).
 
-- **2026-12-19:** Multiplayer otevírá Local Coop s původním výběrem úrovní
-  a checkpointů a samostatnými pozicemi. Spouštěč `coop-menu.bat` vede
-  přímo do Local Coop.
+- **2026-12-19:** The Multiplayer menu uses the original graphics and PCX
+  palette. The underlined keys L and O open their pages.
 
-- **2026-12-19:** Scarlet má vlevo stejný styl ukazatelů jako Claw a vlastní
-  portrét. Společné skóre a stopky se v co-opu přesunuly doprostřed.
+- **2026-12-19:** Multiplayer opens Local Coop with the original level and
+  checkpoint selection and separate saves. The `coop-menu.bat` launcher goes
+  straight to Local Coop.
 
-- **2026-12-19:** Scarlet má zvuky kroků a dopadu, stejné jako Claw.
+- **2026-12-19:** Scarlet has the same style of indicators as Claw on the
+  left and her own portrait. The shared score and timer moved to the middle
+  in co-op.
 
-- **2026-12-19:** Scarlet má zvuky útoků a střelby (stejné soubory jako
-  Claw). Gamepad ovládá menu: páčka a D-pad pohyb, A potvrzení, B zpět,
-  Start otevře menu ve hře. Dřív šlo menu ovládat jen klávesnicí.
+- **2026-12-19:** Scarlet has footstep and landing sounds, the same as Claw.
 
-- **2026-12-19:** Scarlet mluví, pokud jsou nahrávky v
-  `Build_Release/scarlet-voice/`. Viz SCARLET_HLASKY.md.
+- **2026-12-19:** Scarlet has attack and shot sounds (the same files as
+  Claw). The gamepad drives the menus: stick and d-pad move, A confirms,
+  B goes back, Start opens the menu in a level. Before, menus worked with the
+  keyboard only.
 
-- **2026-12-19:** Co-op kamera podle nových 2D her Mario: vedoucí Claw
-  nevypadne z obrazu, výška se drží podlahy, pohyb je vyhlazený. Scarlet
-  mimo obraz, po oživení nebo po stisku Back se vrací v bublině. Původně
-  se teleportovala, když byla 500 ms dál než 78 % obrazovky. Back dřív
-  teleportoval, teď spouští bublinu.
+- **2026-12-19:** Scarlet speaks when recordings are in
+  `Build_Release/scarlet-voice/`. See SCARLET_VOICE.md.
 
-- **2026-12-19:** Lokální co-op kampaň, Scarlet jako druhý hráč, PvP se
-  Scarlet. Doplněno: `test-coop.ps1` po sobě ukončí `MidiProc.exe` spuštěný
-  z testovací složky. Dřív ji zamykal a dočasné složky zůstávaly na disku.
+- **2026-12-19:** Co-op camera after the modern 2D Mario games: leader Claw
+  never leaves the view, height holds to the floor, movement is eased.
+  Scarlet comes back in a bubble when off-screen, after a revive or on Back.
+  Before, she was teleported once she had been further than 78 % of the
+  screen for 500 ms. Back used to teleport, now it starts the bubble.
+
+- **2026-12-19:** Local co-op campaign, Scarlet as the second player, PvP
+  with Scarlet. Added: `test-coop.ps1` stops the `MidiProc.exe` started from
+  its test folder. Before, it locked the folder and temporary folders stayed
+  on disk.
