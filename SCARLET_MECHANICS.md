@@ -14,9 +14,14 @@ Claw's controller with her drawings (`SoloScarlet` in
 | Mechanic | Status |
 |---|---|
 | Agile but fragile | Done |
-| Dodge flip | Planned |
-| Perfect parry | Planned |
-| Throwing knives | Planned |
+| Dodge flip | On hold |
+| Perfect parry | On hold |
+| Throwing knives | On hold |
+
+The owner put the other three on hold the same day: gameplay should not
+change too much. They first play with the faster, more fragile Scarlet and
+decide then. Each of the three would also need new animations from Codex.
+The designs below stay as the starting point if they come back.
 
 ## 1. Agile but fragile
 
@@ -38,7 +43,7 @@ it shows Scarlet. Her health ceiling is set with
 with 100 health is clamped to 75 when it is restored. The log shows
 `[SCARLET] Agile build: max health 75, run x1.15, jump x1.15`.
 
-## 2. Dodge flip (planned)
+## 2. Dodge flip (on hold)
 
 - **RT** on a controller, **Z** for a keyboard partner, a new bit in the
   online input.
@@ -46,14 +51,14 @@ with 100 health is clamped to 75 when it is restored. The log shows
   faces), about 200 px in 300 ms, using the existing flip drawings 30–37.
 - Invulnerable for the whole dodge. 700 ms cooldown after it ends.
 
-## 3. Perfect parry (planned)
+## 3. Perfect parry (on hold)
 
 - Block (B or RB) pressed at most 150 ms before a hit lands.
 - The hit does nothing, the attacker staggers and her next hit within
   1.5 s deals double damage.
 - Projectiles blocked this way fly back at enemies.
 
-## 4. Throwing knives (planned)
+## 4. Throwing knives (on hold)
 
 - Y throws a knife instead of Claw's pistol, magic and dynamite; Claw keeps
   all ammunition pickups.
@@ -76,3 +81,5 @@ was tried.
 
 - **2026-12-20:** Created with the owner's choice of four mechanics.
   Implemented "agile but fragile".
+- **2026-12-20:** Dodge, parry and knives put on hold until the owner
+  has played the agile build; they need Codex animations first.
