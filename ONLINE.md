@@ -9,11 +9,11 @@
   `AddCampaignPages` is in `OpenClaw/Engine/UserInterface/UserInterface.cpp`.
 - **Done** — Phase 1. The real game takes input from a test process and returns numbered state.
 - **In progress** — Phase 2. A second game instance as a client on the same PC.
-- **Next step** — Test the bridge against the Worker. Send the map number in Draw, load the matching map after a complete frame and test the 1 → 2 transition without the client writing saves.
+- **Next step** — Connect Host Game and Join Game to the bridge. Send the map number in Draw, load the matching map after a complete frame and test the 1 → 2 transition without the client writing saves.
 - **Who is working** — Codex, online/ and the online menu and transport in OpenClaw/Engine.
 - **Blockers** — None for the next local test. An operator account will be needed only
   to deploy the internet service. No secrets in the documentation.
-- **Last verified** — `test-online.ps1` passed (49.8 ms to a confirmed frame), `test-viewer.ps1` received 20 frames on the first map. `test-coop.ps1` passed locally on maps 1–11.
+- **Last verified** — Local room expiry and WebRTC round trip passed. Previous tests — `test-online.ps1` passed (49.8 ms to a confirmed frame), `test-viewer.ps1` received 20 frames on the first map. `test-coop.ps1` passed locally on maps 1–11.
 
 ### How to pick up on a small token budget
 
@@ -104,7 +104,7 @@ modes free of any internet dependency.
 | 1 · Local transport | Done | Two processes on one PC exchange input and numbered state without an account and without the cloud. Measure latency and reject another protocol version. |
 | 2 · Playable LAN | Two instances on one PC, map 1 | On two instances movement, jumping, fighting, pickups, death, checkpoints and level transitions work. Only the host saves. |
 | 3 · Rooms | Worker tested locally | The host creates a code, the second player joins, a third is refused. Check code expiry and room teardown. Locally first. |
-| 4 · Internet | Pion WebRTC bridge in progress | On different networks verify a direct connection and a forced TURN relay. Measure data use in both modes. |
+| 4 · Internet | WebRTC round trip verified on one PC | On different networks verify a direct connection and a forced TURN relay. Measure data use in both modes. |
 | 5 · Dropouts and comfort | Waiting | Verify reconnecting, resynchronisation after a return, pause, ping, error messages and hero choice. |
 
 For every game change build with `sh build_win.sh`, run `& .\test-coop.ps1`
@@ -184,7 +184,20 @@ There are 30 signalling attempts and 180 polls per minute per source at
 each rate limiter location. The host consumes the answer and closes the room.
 TURN stays off unless explicitly enabled by an operator.
 
+### Windows WebRTC bridge
+
+With Go 1.27.5 on the build machine run `& .\online\build.ps1`. Ship
+`claw-link.exe` and `claw-link-notices.txt` alongside the game. The companion
+reads the operator HTTPS origin from `online-service.txt`. Only 127.0.0.1
+allows plain HTTP for development. Players need neither Go nor Node.
+From online/ run `node test.mjs --bridge` to test actual ICE, DTLS and
+an unordered DataChannel with zero retries. The test sends 16 bytes in and
+1168 back through two UDP sockets. Limit each message to 1200 bytes and
+drop updates if the buffered amount reaches 64 KiB.
+
 ## Changelog
+
+- **2026-12-20 · Codex · 4** — Local WebRTC test passed in 1.07 s, including room polling. Module verification and the license bundle passed. No external ICE or relay test yet.
 
 - **2026-12-20 · Codex · 3** — The local Worker rejected a version mismatch and concurrent third player, protected the answer, and removed the room on close. See online/test.mjs.
 
