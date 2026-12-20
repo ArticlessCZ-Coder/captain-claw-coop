@@ -30,5 +30,8 @@ try {
     const r = await promisify(execFile)("go",["test","-count=1","-v","."],
       {cwd:"bridge",env:{...process.env,CLAW_TEST_URL:url}});
     console.log(r.stdout);
+    const relay = await promisify(execFile)("go",["test","-count=1","-v","."],
+      {cwd:"bridge",env:{...process.env,CLAW_TEST_URL:url,CLAW_FORCE_RELAY:"1"}});
+    console.log("Forced fallback",relay.stdout);
   }
 } finally { await worker.stop(); }

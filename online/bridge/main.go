@@ -115,7 +115,7 @@ func compatible(sdp *string, local string) bool {
 }
 
 // Gather once so no candidate or address exchange is exposed to players.
-func signal(ctx context.Context, pc *rtc.PeerConnection, r room, host bool, build string, status func(string)) error {
+func signal(ctx context.Context, id *relayIdentity, pc *rtc.PeerConnection, r room, host bool, build string, status func(string)) error {
 	var desc rtc.SessionDescription
 	var err error
 	if host {
@@ -130,6 +130,7 @@ func signal(ctx context.Context, pc *rtc.PeerConnection, r room, host bool, buil
 			r.post(ctx, "answer", mark("v=0\r\n", "rejected"))
 			return errors.New("VERSION")
 		}
+		id.parse(&offer.SDP)
 		if pc.SetRemoteDescription(rtc.SessionDescription{Type: rtc.SDPTypeOffer, SDP: offer.SDP}) != nil {
 			return errors.New("VERSION")
 		}
@@ -153,21 +154,16 @@ func signal(ctx context.Context, pc *rtc.PeerConnection, r room, host bool, buil
 	}
 	status("INFO own candidates: " + candidateKinds(pc.LocalDescription().SDP))
 	if !host {
-		_, err = r.post(ctx, "answer", mark(pc.LocalDescription().SDP, build))
+		_, err = r.post(ctx, "answer", mark(id.offer(pc.LocalDescription().SDP), build))
 		if err == nil {
 			status("INFO answer sent")
 		}
 		return err
 	}
-	if _, err = r.post(ctx, "create", mark(pc.LocalDescription().SDP, build)); err != nil {
+	if _, err = r.post(ctx, "create", mark(id.offer(pc.LocalDescription().SDP), build)); err != nil {
 		return err
 	}
 	status("CODE " + r.code)
-	defer func() {
-		c, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		r.post(c, "close", "")
-	}()
 	for {
 		select {
 		case <-ctx.Done():
@@ -182,6 +178,7 @@ func signal(ctx context.Context, pc *rtc.PeerConnection, r room, host bool, buil
 			if !compatible(&answer.SDP, build) {
 				return errors.New("VERSION")
 			}
+			id.parse(&answer.SDP)
 			if pc.SetRemoteDescription(rtc.SessionDescription{Type: rtc.SDPTypeAnswer, SDP: answer.SDP}) != nil {
 				return errors.New("VERSION")
 			}
@@ -248,6 +245,10 @@ func link(ctx context.Context, endpoint, command, build string, status func(stri
 	logs := logging.NewDefaultLoggerFactory()
 	logs.DefaultLogLevel = logging.LogLevelDisabled
 	settings.LoggerFactory = logs
+	// Integration tests remove direct candidates and exercise the real timeout.
+	if os.Getenv("CLAW_FORCE_RELAY") == "1" {
+		settings.SetIPFilter(func(net.IP) bool { return false })
+	}
 	settings.SetIncludeLoopbackCandidate(u.Scheme == "http")
 	pc, err := rtc.NewAPI(rtc.WithSettingEngine(settings)).NewPeerConnection(config)
 	if err != nil {
@@ -319,19 +320,43 @@ func link(ctx context.Context, endpoint, command, build string, status func(stri
 	} else {
 		pc.OnDataChannel(bind)
 	}
-	if err = signal(ctx, pc, r, host, build, status); err != nil {
+	id, e := newIdentity()
+	if e != nil {
+		return errors.New("CONNECT")
+	}
+	if host {
+		defer func() {
+			c, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			r.post(c, "close", "")
+		}()
+	}
+	if err = signal(ctx, id, pc, r, host, build, status); err != nil {
 		return err
 	}
 	var dc *rtc.DataChannel
+	wait := 30 * time.Second
+	if id.peer != nil {
+		wait = 9 * time.Second
+	}
 	select {
 	case dc = <-ready:
 	case <-closed:
-		return errors.New("CONNECT")
 	case <-ctx.Done():
 		return ctx.Err()
-	case <-time.After(30 * time.Second):
-		status("INFO no data channel after 30 s, ICE " + pc.ICEConnectionState().String())
-		return errors.New("TIMEOUT")
+	case <-time.After(wait):
+		status("INFO direct connection timeout")
+	}
+	if dc == nil {
+		if id.peer == nil {
+			return errors.New("DIRECT")
+		}
+		// Peer callbacks may still be draining when the fallback starts.
+		pc.Close()
+		mu.Lock()
+		localPort := gamePort
+		mu.Unlock()
+		return id.forward(ctx, r, host, udp, localPort, status)
 	}
 	status(fmt.Sprintf("READY %d", udp.LocalAddr().(*net.UDPAddr).Port))
 	go func() {

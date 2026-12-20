@@ -96,6 +96,7 @@ namespace
         }();
         return version;
     }
+    bool usingRelay = false; // Show fallback progress while both peers pair.
     bool hosting = false; // Determines which game role the companion forwards.
     int device = -1; // Device that selected the online menu item.
     std::string code, message; // Short-lived display state, never logged.
@@ -120,6 +121,7 @@ namespace
         if (!link.Start(cmd+"\n")) return Fail("Missing or unavailable claw-link.exe");
         LOG(std::string("[ONLINE] Link started as ") + (hosting ? "host" : "guest") + ", build " + BuildName());
         phase = Phase::Connecting;
+        usingRelay = false;
         message = "Connecting...";
     }
 
@@ -290,6 +292,12 @@ namespace Online
         const auto line = link.Next();
         // Companion diagnostics never contain the room code or addresses.
         if (line.find("INFO ")==0) LOG("[ONLINE] Link: " + line.substr(5));
+        if (line=="INFO trying encrypted WebSocket relay")
+        {
+            usingRelay=true;
+            phase=Phase::Connecting;
+            message="Trying backup connection...";
+        }
         if (line.find("ERROR ")==0)
         {
             LOG("[ONLINE] Link: " + line);
@@ -297,6 +305,8 @@ namespace Online
                 IEventMgr::Get()->VQueueEvent(IEventDataPtr(new EventData_Enter_Menu()));
             if (phase==Phase::Selecting)
                 IEventMgr::Get()->VQueueEvent(IEventDataPtr(new EventData_Menu_SwitchPage("MenuPage_OnlineCoop")));
+            if (line=="ERROR DIRECT") return Fail("Direct link failed. Update both games");
+            if (line=="ERROR RELAY") return Fail("Backup failed. Try a new code");
             if (line=="ERROR FULL") return Fail("Room is full");
             if (line=="ERROR INVALID") return Fail("Invalid or expired code");
             if (line=="ERROR VERSION") return Fail("Different builds. Run Update.exe");
@@ -328,7 +338,8 @@ namespace Online
                 phase=Phase::Watching;
                 message="Connected! Host is choosing a level";
             }
-            LOG("[ONLINE] WebRTC connected");
+            if (usingRelay) { LOG("[ONLINE] Relay connected"); }
+            else { LOG("[ONLINE] WebRTC connected"); }
         }
         if (phase==Phase::Selecting && state==GameState_IngameRunning)
         {

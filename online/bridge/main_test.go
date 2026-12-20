@@ -17,7 +17,7 @@ func TestBridge(t *testing.T) {
 	if endpoint == "" {
 		t.Skip("run node test.mjs --bridge")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 	listen := func() *net.UDPConn {
 		s, e := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
@@ -47,7 +47,7 @@ func TestBridge(t *testing.T) {
 		select {
 		case line := <-ch:
 			if !strings.HasPrefix(line, prefix) {
-				t.Fatal("failed at " + prefix)
+				t.Fatalf("failed at %s (got %s)", prefix, strings.Fields(line)[0])
 			}
 			return strings.TrimPrefix(line, prefix)
 		case <-ctx.Done():

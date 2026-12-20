@@ -2,15 +2,16 @@
 
 ## Handover between Codex and Claude
 
-**Release handover, 2026-12-20** — Claude, see [UPDATES.md](UPDATES.md#claude-handover-for-v20261220006)
-for the .006 target commit, ZIP, release notes and checks. Claude published
-it on 2026-12-20 with the owner's approval. No signalling or protocol change.
+**Updated 2026-12-20 · Codex · Windows online beta**
 
-**Updated 2026-12-20 · Claude · Windows online beta**
+Owner approved WebSocket fallback on Workers Free and publication after
+tests. Worker deployment `c60ea7d1-c27c-45d6-b802-c00274066518` passed
+public direct and forced relay tests with two game instances. Clients on
+both PCs need the new build. Paid TURN remains off.
 
 - **Done** — Public signalling, room expiry, one guest per code, Windows menu, Pion bridge and host-selected maps. The Worker is live on Workers Free. TURN is off.
 - **Next step** — Play on two PCs on different networks. Check input latency, death, checkpoint recovery and map transitions under packet loss. Add a resumption ticket for full disconnects.
-- **Who is working** — Nobody. Claude finished Codex's playtest script; the latest published prerelease is v2026.12.20.007 (owner approved), with connection diagnostics in log.txt; Update.exe installs it over older playtest builds.
+- **Who is working** — Codex preparing v2026.12.20.008. Next run the release build and check the GitHub updater from .007.
 - **Blockers** — No second physical network is available in this workspace. The owner authorised only free service. Never activate paid relay traffic without new approval.
 - **Last verified** — Host-selected voices and effects, four seconds of simulated packet loss and 20 fresh frames passed. The extracted Windows ZIP also passed test-viewer.ps1 -PublicRooms. Two isolated game instances on one PC. Local Worker via the actual menus loaded host-only level 2 and guest exit returned both to the menu. Public HTTPS pairing via test-viewer.ps1 -PublicRooms delivered 20 frames. A temporary level-finish event on the host took the viewer from 1 to 2 through the score screen without guest saves.
 
@@ -56,7 +57,11 @@ There are no player accounts or manual router settings. Share codes only
 with trusted friends. The signalling service exchanges temporary WebRTC
 session descriptions, including network addresses. Direct connections expose
 the connection address to the other player. Some networks block direct ICE.
-Try another network if connection fails. No relay is active.
+After nine seconds without a direct channel, current builds automatically
+try an encrypted WebSocket relay. Leave the game open while the backup
+connects. If pairing fails, update both computers and create a fresh code.
+The backup is for initial connection only. Relay sessions end after two
+hours or when either socket closes. Free limits are shared with pairing.
 
 ## Approved direction and technical choices
 
@@ -67,10 +72,15 @@ Try another network if connection fails. No relay is active.
 - **Transport** — The packaged Go companion uses Pion WebRTC v4 (ICE, STUN,
   DTLS and SCTP). Its stdin/stdout pipes carry setup information and status.
   Only the existing local UDP protocol crosses the encrypted DataChannel.
-  No public UDP listener is added to the engine. A future relay requires
-  explicit approval. [Why TURN](https://webrtc.org/getting-started/turn-server).
+  No public UDP listener is added to the engine. Paid TURN requires
+  separate approval. [Why TURN](https://webrtc.org/getting-started/turn-server).
 - **Room protection** — HTTPS, random single-use codes, rate limits and
-  independent ephemeral host and guest tokens. The relay is disabled.
+  independent ephemeral host and guest tokens. The Worker accepts only one
+  upgraded socket per token after an answer. The clients exchange ephemeral
+  certificates through trusted signalling and use mutual TLS 1.3 inside
+  WSS. The Worker forwards encrypted records, clears the offer and answer
+  at pairing and drops the session on disconnect. The Go bridge batches
+  datagrams for up to 12 ms and bounds its outgoing queue at 64 packets.
   Never log codes, credentials or player addresses.
 
 ## Game model
@@ -101,7 +111,7 @@ modes free of any internet dependency.
 | 1 · Local transport | Done | Two processes on one PC exchange input and numbered state without an account and without the cloud. Measure latency and reject another protocol version. |
 | 2 · Playable LAN | Levels 1 and 2, effects and voices tested | On two instances movement, jumping, fighting, pickups, death, checkpoints and level transitions work. Only the host saves. |
 | 3 · Rooms | Public HTTPS pairing tested | The host creates a code, the second player joins, a third is refused. Check code expiry and room teardown. Locally first. |
-| 4 · Internet | Public signalling + WebRTC on one PC, no TURN | On different networks verify a direct connection and a forced TURN relay. Measure data use in both modes. |
+| 4 · Internet | Direct ICE failed between players. Public direct and encrypted relay passed on one PC | Check two separate networks, latency and quota usage. |
 | 5 · Dropouts and comfort | Packet gap recovered, RTT and version checks tested | Verify reconnecting, resynchronisation after a return, pause, ping, error messages and hero choice. |
 
 For every game change build with `sh build_win.sh`, run `& .\test-coop.ps1`
@@ -156,7 +166,7 @@ belongs in the game package. Wrangler is for the operator only.
 
 - **Before enabling TURN** confirm the budget. The default requirement is
   USD 0. Do not enable paid traffic without the owner's consent. If zero cost
-  cannot be guaranteed, keep the public relay off and state the limitation.
+  cannot be guaranteed, keep paid TURN off and state the limitation.
   A usage alert by itself does not stop billing.
 - **For the final test** two computers on different networks, ideally one on
   a mobile hotspot. No accounts are created for the players themselves.
@@ -183,6 +193,15 @@ in tests). POST bodies carry the code and independent 32-byte tokens.
 There are 30 signalling attempts and 180 polls per minute per source at
 each rate limiter location. The host consumes the answer and closes the room.
 TURN stays off unless explicitly enabled by an operator.
+
+### Testing a blocked direct route
+
+Set `CLAW_FORCE_RELAY=1` for both test processes to exclude direct ICE
+candidates. Use `node games.mjs` in online/ for two local game menus or
+`test-viewer.ps1 -PublicRooms -TimeoutSeconds 45` at the repository root.
+Expect `route encrypted relay` on both ends. Clear the variable for normal
+play. Worker Free quotas apply to incoming messages and active duration.
+A relay failure can also indicate exhausted quota. There is no paid failover.
 
 ### Windows WebRTC bridge
 
@@ -273,6 +292,16 @@ from the guest for 20 s. Compare with the guest's log: if it has no
 packets were lost on the route.
 
 ## Changelog
+
+- **2026-12-20** Deployed the encrypted WebSocket fallback on Workers Free.
+  Public direct and no-candidate tests each delivered 20 complete frames.
+  All 11 co-op levels, loopback and four-second interruption passed.
+
+- **2026-12-20** With direct candidates disabled, two local Windows games fell back automatically, loaded level 2, exchanged audio events and returned to their menus.
+
+- **2026-12-20** Local TLS relay and direct tests passed. Next test removes direct candidates.
+
+- **2026-12-20** Codex investigating .007 direct ICE failure after answer and Windows updater file locks.
 
 - **2026-12-20 · Claude · release** — Published v2026.12.20.007 with the owner's approval, targeting `298c4ba`: the connection diagnostics below. build_playtest.ps1 passed every test including TestBridge, games.mjs and TestRealPackage; the asset digest matches the ZIP (`d2019bb7…`). Next: a two-network attempt, then read both players' logs.
 

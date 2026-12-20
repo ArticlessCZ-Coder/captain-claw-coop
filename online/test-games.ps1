@@ -30,6 +30,8 @@ public class GameKeys {
 }
 '@
 $src = (Resolve-Path "$PSScriptRoot\..\Build_Release").Path
+# A running checkout may lock the game binary. Allow an isolated build.
+if ($env:CLAW_TEST_SOURCE) {$src=(Resolve-Path -LiteralPath $env:CLAW_TEST_SOURCE).Path}
 $root = (Resolve-Path ([IO.Path]::GetTempPath())).Path
 $name='claw-room-'+[guid]::NewGuid().ToString('N')
 $dir=(New-Item -ItemType Directory -Path (Join-Path $root $name)).FullName
@@ -82,8 +84,9 @@ try {
     if ($code -notmatch '^[A-HJ-NP-Z2-9]{8}$'){throw 'Invalid test room'}
     foreach ($c in $code.ToCharArray()) {Send-GameKey 1 ([int]$c)}
     Send-GameKey 1 13
-    Wait-GameLog 0 'WebRTC connected'
-    Wait-GameLog 1 'WebRTC connected'
+    $route = if ($env:CLAW_FORCE_RELAY -eq '1') {'Relay connected'} else {'WebRTC connected'}
+    Wait-GameLog 0 $route
+    Wait-GameLog 1 $route
     Wait-GameLog 0 'MenuPage_LocalCoop'
     Send-GameKey 0 13
     Wait-GameLog 0 'MenuPage_SinglePlayer_NewGame'
@@ -107,7 +110,7 @@ try {
     # Guest Escape must close the link, not the application.
     Send-GameKey 1 27
     foreach ($side in 0,1) {Wait-GameLog $side '(?s)Changing to: 5.*Changing to: 3'}
-    'PASS two Windows games via Host Game, Join Game, WebRTC and guest exit'
+    "PASS two Windows games via Host Game, Join Game, $route and guest exit"
 } finally {
     foreach ($p in $games) {
         if (!$p.HasExited){$p.Kill();$p.WaitForExit()}

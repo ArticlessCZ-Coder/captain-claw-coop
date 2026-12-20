@@ -56,7 +56,7 @@ try {
             $receiver = Start-Companion "join $code"
             $port = Read-Response $receiver '^READY ([0-9]+)$'
             $null = Read-Response $sender '^READY ([0-9]+)$'
-            'Public room and WebRTC connected'
+            'Public room connected'
         }
         # Forward packets locally, then interrupt both directions for four seconds.
         if ($Interrupt) {
