@@ -126,7 +126,6 @@ private:
     bool m_ShotAir = false;
     uint32 m_ChargeMs = 0;
     int m_ShotFrame = 26;
-    static constexpr uint32 KnifeIntervalMs = 4000;
     void UpdateRanged(uint32 msDiff, bool pressed, bool held, bool cycle);
     void UpdateCoop(uint32 msDiff);
     void Rejoin(const Point& position, bool revive);

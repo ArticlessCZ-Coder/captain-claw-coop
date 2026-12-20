@@ -76,6 +76,17 @@ void SDL2HUDSceneNode::DrawIcon(SDL_Renderer* renderer, CameraNode* camera, bool
     };
 
     SDL_Rect source = { 0, 0, renderRect.w, renderRect.h };
+    // Keep the 26-pixel counter half of the 52-pixel pistol PID for knives.
+    if (m_PistolIcon && (partner || SelectedHero() == SoloHero::Scarlet))
+    {
+        // Mirror the same rounded end beneath the blade, without stretching
+        // the border pixels or copying any of the original pistol.
+        source.w = renderRect.w = 26;
+        SDL_Rect blade = renderRect;
+        blade.x = partner ? width - x - 2 * source.w : x + source.w;
+        SDL_RenderCopyEx(renderer, actorImage->GetTexture(), &source, &blade, 0, nullptr,
+            partner ? SDL_FLIP_NONE : SDL_FLIP_HORIZONTAL);
+    }
     if (partner)
     {
         // Keep only the gold multiplier plate, leaving the head to Scarlet.

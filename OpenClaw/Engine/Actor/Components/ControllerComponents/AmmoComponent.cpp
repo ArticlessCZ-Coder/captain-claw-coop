@@ -1,7 +1,39 @@
 #include "AmmoComponent.h"
-
 #include "../../../Events/EventMgr.h"
 #include "../../../Events/Events.h"
+#include "../../../GameApp/Solo.h"
+
+// The first slot changes presentation and consumption, never checkpoint data.
+static bool UsesKnives(AmmoType type)
+{
+    return type == AmmoType_Pistol && SelectedHero() == SoloHero::Scarlet;
+}
+
+uint32 AmmoComponent::GetRemainingActiveAmmo()
+{
+    return UsesKnives(m_ActiveAmmoType) ? m_Knives.count : m_AmmoMap[m_ActiveAmmoType];
+}
+
+void AmmoComponent::VUpdate(uint32 msDiff)
+{
+    if (SelectedHero() == SoloHero::Scarlet && m_Knives.Advance(msDiff))
+    {
+        LOG("[SOLO] Knife restored, remaining " + ToStr(m_Knives.count));
+        BroadcastAmmoChanged(AmmoType_Pistol, m_Knives.count);
+    }
+}
+
+void AmmoComponent::OnFired()
+{
+    if (!UsesKnives(m_ActiveAmmoType))
+    {
+        AddAmmo(m_ActiveAmmoType, -1);
+        return;
+    }
+    if (m_Knives.count > 0) --m_Knives.count;
+    LOG("[SOLO] Knife thrown, remaining " + ToStr(m_Knives.count));
+    BroadcastAmmoChanged(AmmoType_Pistol, m_Knives.count);
+}
 
 const char* AmmoComponent::g_Name = "AmmoComponent";
 
@@ -73,6 +105,7 @@ void AmmoComponent::SetActiveAmmo(AmmoType activeAmmoType)
 
 void AmmoComponent::BroadcastAmmoChanged(AmmoType ammoType, uint32 ammoCount)
 {
+    if (UsesKnives(ammoType)) ammoCount = m_Knives.count;
     shared_ptr<EventData_Updated_Ammo> pEvent(new EventData_Updated_Ammo(ammoType, ammoCount));
     IEventMgr::Get()->VQueueEvent(pEvent);
 }

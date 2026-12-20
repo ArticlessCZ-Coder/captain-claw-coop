@@ -36,6 +36,7 @@ public:
 
     void AddHUDElement(const std::string& key, const shared_ptr<SDL2HUDSceneNode>& pHUDSceneNode) {
         if (key == "score" || key == "stopwatch") pHUDSceneNode->SetSharedCounter();
+        if (key == "pistol") pHUDSceneNode->SetPistolIcon();
         if (key == "lives") pHUDSceneNode->SetLivesIcon();
         m_HUDElementsMap[key] = pHUDSceneNode;
     }
@@ -60,9 +61,10 @@ private:
 
     // Reuse the game's PID digits and refresh them only when values change.
     void DrawPartner();
+    void DrawKnife(bool partner);
     int m_LastHealth = -1, m_LastAmmo = -1;
     shared_ptr<Image> m_PartnerHealth[HEALTH_NUMBERS_COUNT];
-    // Reuse the projectile PID for the partner's first weapon slot.
+    // Reuse the projectile PID for Scarlet's first weapon slot in either mode.
     shared_ptr<Image> m_KnifeIcon;
     shared_ptr<Image> m_PartnerAmmo[AMMO_NUMBERS_COUNT];
     SDL_Texture* m_Portrait = nullptr; // Idle frame cropped to Scarlet's face.

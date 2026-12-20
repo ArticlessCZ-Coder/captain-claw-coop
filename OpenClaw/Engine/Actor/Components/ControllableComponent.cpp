@@ -173,9 +173,9 @@ struct SoloScarlet
             {"topclimb", {86,87,88,89,89,53,0}},
             {"topclimbdown", {0,53,89,89,88,87,86}},
             {"swing", {90,91,92,93}},
-            {"pistol", {70,71,71,72,73,73,71,70,0}},
-            {"duckpistol", {74,75,75,75,76,77,77,75,75,74,42}},
-            {"jumppistol", {79,80,81,78}},
+            {"pistol", {26,26,26,96,96,26,26,26,0}},
+            {"duckpistol", {22,22,22,22,45,45,22,22,22,22,42}},
+            {"jumppistol", {46,98,98,46}},
             {"magic", {82,82,83}},
             {"jumpmagic", {78,85,85,78}},
             {"duckmagic", {74,84}},
@@ -961,6 +961,7 @@ void ClawControllableComponent::OnFire(bool outOfAmmo)
     }
 
     AmmoType activeAmmoType = m_pAmmoComponent->GetActiveAmmoType();
+    if (m_SoloScarlet && activeAmmoType == AmmoType_Pistol && !m_pAmmoComponent->CanFire()) return;
     if (m_State == ClawState_Falling ||
         m_State == ClawState_Jumping)
     {
@@ -1286,7 +1287,15 @@ void ClawControllableComponent::VOnAnimationFrameChanged(Animation* pAnimation, 
                 initialImpulse.Set(3.2, 0);
             }
 
-            ActorTemplates::CreateClawProjectile(
+            // The pistol ANI still times the release. A slot change during
+            // wind-up must never turn another projectile into a knife.
+            const bool knife = m_SoloScarlet && projectileType == AmmoType_Pistol;
+            if (m_SoloScarlet && knife != (animName.find("pistol") != std::string::npos)) return;
+            if (knife)
+                ActorTemplates::CreateScarletKnife(m_Direction,
+                    Point(m_pPositionComponent->GetX() + offsetX, m_pPositionComponent->GetY() + offsetY),
+                    m_pOwner->GetGUID());
+            else ActorTemplates::CreateClawProjectile(
                 projectileType, 
                 m_Direction, 
                 Point(m_pPositionComponent->GetX() + offsetX, 
@@ -1295,7 +1304,7 @@ void ClawControllableComponent::VOnAnimationFrameChanged(Animation* pAnimation, 
                 initialImpulse);
 
             int soundPlayChance = 33;
-            if (!m_pExclamationMark->IsActive() && !ScarletVoice::IsSpeaking() &&
+            if (!knife && !m_pExclamationMark->IsActive() && !ScarletVoice::IsSpeaking() &&
                 Util::RollDice(soundPlayChance) &&
                 animName.find("duck") == std::string::npos &&
                 animName.find("jump") == std::string::npos)

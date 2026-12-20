@@ -155,7 +155,11 @@ including later levels. Nothing is written to the save file, so a checkpoint
 reached with Claw can be loaded as Scarlet and the other way round. Local
 Coop stays separate.
 
-Solo Scarlet uses player one's controls, physics, hits and weapons. She is
+Solo Scarlet uses player one's controls, physics and melee attacks.
+Y or Left Alt throws a knife in the first slot. Three knives are available
+at level start and one returns every four seconds until full. The gold
+counter uses the original pistol plate mirrored under the knife on both
+HUDs. Switching heroes preserves Claw's saved bullet count. She is
 played on the keyboard or gamepad like Claw. The second player's block is not added to
 the solo controls. Top right she has her own portrait. The game needs all
 102 frames `scarlet-frames/0.png` to `101.png`. If any fails to load, it
@@ -462,6 +466,8 @@ flies in a bubble after a second. The log shows `bubble (off-screen)` and
   data. They are in `.gitignore` and stay local.
 
 ## Changelog
+
+- **2026-12-20:** Restored the original gold ammo background for knives and enabled them in Single Player.
 
 - **2026-12-20:** Scarlet now has three rechargeable knives in her pistol slot.
 

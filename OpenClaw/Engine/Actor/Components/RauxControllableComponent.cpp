@@ -589,17 +589,8 @@ void RauxControllableComponent::VUpdate(uint32 msDiff)
     if (Coop().enabled)
     {
         // Tick in simulation time even with magic or dynamite equipped.
-        if (Coop().knives < CoopSession::KnifeCapacity)
-        {
-            Coop().knifeRefillMs += msDiff;
-            while (Coop().knifeRefillMs >= KnifeIntervalMs && Coop().knives < CoopSession::KnifeCapacity)
-            {
-                ++Coop().knives;
-                Coop().knifeRefillMs -= KnifeIntervalMs;
-            }
-            if (Coop().knives == CoopSession::KnifeCapacity) Coop().knifeRefillMs = 0;
-        }
-        if (Coop().weapon == AmmoType_Pistol) Coop().ammo = Coop().knives;
+        Coop().knives.Advance(msDiff);
+        if (Coop().weapon == AmmoType_Pistol) Coop().ammo = Coop().knives.count;
         if (m_State != RauxState_Attacking) Coop().charging = false;
         UpdateCoop(msDiff);
     }
@@ -769,8 +760,8 @@ void RauxControllableComponent::UpdateRanged(uint32 msDiff, bool pressed, bool h
         team.weapon = (team.weapon + 1) % AmmoType_Max;
     const auto type = static_cast<AmmoType>(team.weapon);
     const bool knife = type == AmmoType_Pistol;
-    team.ammo = knife ? team.knives : ammo->GetRemainingAmmo(type);
-    if (knife && !team.knives && m_State != RauxState_Attacking) return;
+    team.ammo = knife ? team.knives.count : ammo->GetRemainingAmmo(type);
+    if (knife && !team.knives.count && m_State != RauxState_Attacking) return;
 
     if (pressed && m_State != RauxState_Attacking)
     {
@@ -822,10 +813,10 @@ void RauxControllableComponent::UpdateRanged(uint32 msDiff, bool pressed, bool h
                 m_pPositionComponent->GetPosition());
             if (!g_pApp->GetGameCheats()->clawInfiniteAmmo)
             {
-                if (knife) --team.knives;
+                if (knife) --team.knives.count;
                 else ammo->AddAmmo(type, -1);
             }
-            team.ammo = knife ? team.knives : ammo->GetRemainingAmmo(type);
+            team.ammo = knife ? team.knives.count : ammo->GetRemainingAmmo(type);
             LOG("[COOP] Scarlet fired " + ToStr(team.weapon) + ", remaining " + ToStr(team.ammo));
             // The chances Claw has (ControllableComponent::OnFire): a third
             // of the standing shots, dynamite a third of that.

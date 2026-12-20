@@ -1,4 +1,5 @@
 #pragma once
+#include "ScarletKnives.h"
 #include "../SharedDefines.h"
 
 // Local co-op campaign: Claw leads, Scarlet uses RauxControllableComponent.
@@ -50,10 +51,8 @@ struct CoopSession
     // Scarlet's selected ranged weapon (an AmmoType, cycled with LB; saved in
     // checkpoints) and its visible count. Only magic and dynamite are shared.
     int weapon = 0;
-    static constexpr int KnifeCapacity = 3;
-    int ammo = KnifeCapacity;
-    int knives = KnifeCapacity;
-    uint32 knifeRefillMs = 0;
+    int ammo = ScarletKnives::Capacity;
+    ScarletKnives knives;
     // Scarlet is holding fire to charge dynamite.
     bool charging = false;
     // A boss intro is playing: the camera stays on Claw and Scarlet's input is ignored.

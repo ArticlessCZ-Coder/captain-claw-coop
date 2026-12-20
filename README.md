@@ -15,7 +15,7 @@ reimplementation of *Captain Claw* (Monolith, 1997). Claw gets a partner:
   claim a hero in solo or local co-op, or Enter to use the keyboard.
 - **Local co-op campaign**: two gamepads or a keyboard and a gamepad,
   levels 1-11 with shared lives, magic, dynamite and treasure.
-- **Scarlet's throwing knives** in local and online co-op replace her pistol.
+- **Scarlet's throwing knives** in solo, local and online co-op replace her pistol.
   She carries three and recovers one every four seconds, even while using another weapon.
 - **Co-op camera** in the style of modern 2D Mario games: a shared view, and
   a player who falls behind floats back in a bubble.

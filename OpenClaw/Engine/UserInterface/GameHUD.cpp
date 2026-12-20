@@ -137,6 +137,7 @@ void ScreenElementHUD::VOnRender(uint32 msDiff)
 
     if (IsElementVisible("pistol") || IsElementVisible("dynamite") || IsElementVisible("magic"))
     {
+        if (SelectedHero() == SoloHero::Scarlet && IsElementVisible("pistol")) DrawKnife(false);
         // Render ammo numbers
         for (int i = 0; i < AMMO_NUMBERS_COUNT; i++)
         {
@@ -255,6 +256,24 @@ static void SetImageText(uint32 newValue, uint32 divider, shared_ptr<Image>* pFi
     }
 }
 
+// Place the blade beside the original counter, facing into the playfield.
+void ScreenElementHUD::DrawKnife(bool partner)
+{
+    if (!m_KnifeIcon)
+    {
+        auto files = g_pApp->GetResourceCache()->GetAllFilesInDirectory("/level3/images/knife");
+        if (!files.empty())
+            m_KnifeIcon = PidResourceLoader::LoadAndReturnImage(files.front().c_str(), g_pApp->GetCurrentPalette());
+    }
+    if (m_KnifeIcon)
+    {
+        const int width = (int)(m_pCamera->GetWidth() / g_pApp->GetScale().x);
+        SDL_Rect dest = { partner ? 2 : width - 26, 42, 24, 10 };
+        SDL_RenderCopyEx(m_pRenderer, m_KnifeIcon->GetTexture(), nullptr, &dest, 0, nullptr,
+            partner ? SDL_FLIP_NONE : SDL_FLIP_HORIZONTAL);
+    }
+}
+
 // Mirror the icons, never the text. Match Claw's digit baselines and spacing.
 void ScreenElementHUD::DrawPartner()
 {
@@ -288,17 +307,8 @@ void ScreenElementHUD::DrawPartner()
     }
     if (team.weapon == AmmoType_Pistol)
     {
-        if (!m_KnifeIcon)
-        {
-            auto files = g_pApp->GetResourceCache()->GetAllFilesInDirectory("/level3/images/knife");
-            if (!files.empty())
-                m_KnifeIcon = PidResourceLoader::LoadAndReturnImage(files.front().c_str(), g_pApp->GetCurrentPalette());
-        }
-        if (m_KnifeIcon)
-        {
-            SDL_Rect dest = { 2, 46, 26, 10 };
-            SDL_RenderCopy(m_pRenderer, m_KnifeIcon->GetTexture(), nullptr, &dest);
-        }
+        icon("pistol");
+        DrawKnife(true);
     }
     else icon(team.weapon == AmmoType_Magic ? "magic" : "dynamite");
     for (int i = 0; i < AMMO_NUMBERS_COUNT; ++i)

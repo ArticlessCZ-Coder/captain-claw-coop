@@ -5,18 +5,15 @@ agile duelist who avoids hits instead of soaking them. The owner chose four
 mechanics on 2026-12-20 and no co-op rule changes for now (no head jump,
 revive or pickpocket).
 
-They apply where `RauxControllableComponent` drives Scarlet: local co-op,
-online co-op (the host simulates her from the guest's input) and the PvP
-arena with Scarlet. **Solo Scarlet** (Single Player → Scarlet) still uses
-Claw's controller with her drawings (`SoloScarlet` in
-`ControllableComponent.cpp`) and does not have them yet.
+Solo Scarlet uses Claw's controller with her own drawings and throwing
+knives. Agility and health changes apply to co-op and PvP Scarlet only.
 
 | Mechanic | Status |
 |---|---|
 | Agile but fragile | Done |
 | Dodge flip | On hold |
 | Perfect parry | On hold |
-| Throwing knives | Done in local and online co-op |
+| Throwing knives | Done in solo, local and online co-op |
 
 Dodge and parry remain on hold for playtesting.
 
@@ -59,10 +56,12 @@ with 100 health is clamped to 75 when it is restored. The log shows
 
 Y with slot one selected throws a knife. LB still cycles to magic and
 dynamite. Claw keeps the bullets, including pickups collected by Scarlet.
-Solo uses Claw's controller and the PvP arena still disables ranged combat.
+Solo keeps the bullet count in the shared checkpoint for Claw. Picking up
+bullets never replenishes knives. PvP still disables ranged combat.
 
-- `CoopSession` starts each level with three knives. The host tracks elapsed
-  simulation time in `RauxControllableComponent::VUpdate`. One returns every
+- `GameApp/ScarletKnives.h` starts each level with three knives. Both
+  `AmmoComponent::VUpdate` (solo) and `RauxControllableComponent::VUpdate`
+  (co-op host) advance the same timer logic in game time. One returns every
   4000 ms until full. Throws and weapon switches preserve partial progress.
   This allows a burst followed by 12 seconds to refill from empty, measured
   from the first throw. No pickup, save format or protocol change is needed.
@@ -85,6 +84,8 @@ was tried.
   not checked in play yet.
 
 ## Changelog
+
+- **2026-12-20:** Shared knife capacity and recharge timing with solo Scarlet. The solo ammo map still stores bullets for Claw.
 
 - **2026-12-20:** Resumed knives only. Timed refills replace the proposed retrieval mechanic.
 

@@ -1,4 +1,5 @@
 #include "Animation.h"
+#include "../../GameApp/Solo.h"
 #include "AnimationComponent.h"
 #include "../../Util/Util.h"
 
@@ -294,7 +295,10 @@ void Animation::PlayFrameSound(const std::string& sound)
 
     //LOG("Sound: " + sound + ", Owner: " + m_pOwner->m_pOwner->GetName());
 
-    SoundInfo soundInfo(sound);
+    // Only the solo hero's pistol animation borrows the knife release sound.
+    const bool knife = SelectedHero() == SoloHero::Scarlet && sound == "/claw/sounds/gunshot.wav" &&
+        _name.find("pistol") != std::string::npos;
+    SoundInfo soundInfo(knife ? "/claw/sounds/swordswish.wav" : sound);
     soundInfo.setDistanceEffect = true;
     soundInfo.soundSourcePosition = m_pOwner->m_pOwner->GetPositionComponent()->GetPosition();
     IEventMgr::Get()->VTriggerEvent(IEventDataPtr(
