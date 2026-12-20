@@ -54,6 +54,9 @@ public:
     // Run speed asked for in the last update, kept after m_CurrentSpeed is
     // reset: DebugProbe compares it with real movement to spot a stuck player.
     double LastRunIntent() const { return m_LastRunIntent; }
+    // For DebugProbe: one-way grounds the body stands on, and foot contacts.
+    size_t OverlappingGroundCount() const { return m_OverlappingGroundsList.size(); }
+    int FootContactCount() const { return m_NumFootContacts; }
     void SetCurrentSpeed(Point speed) { m_CurrentSpeed = speed; }
     void SetConstantSpeed(Point speed) { m_ConstantSpeed = speed; }
     bool HasConstantSpeed() { return m_HasConstantSpeed; }

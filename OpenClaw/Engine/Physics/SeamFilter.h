@@ -96,10 +96,22 @@ public:
         }
     }
 
-    // Call from b2ContactListener::EndContact: Box2D reuses contact memory.
+    // Call first thing in b2ContactListener::EndContact.
+    //
+    // A contact that ends while this filter has it off is turned back on, so
+    // the rest of EndContact sees it exactly as it would without the filter.
+    // That matters: PhysicsContactListener::EndContact removes a one-way
+    // platform from the player's ground list only if the contact is enabled.
+    // Leaving a platform while the filter held its contact off kept the
+    // platform in the list for good. The player then counted as standing on
+    // ground in mid-air, UpdateTeeterState saw him hanging over the phantom
+    // platform's edge and zeroed his horizontal speed every frame: running on
+    // the spot, even while jumping (playtest, level 1, 2026-12-20).
+    // Forgetting the pointer also matters, because Box2D reuses its memory.
     void EndContact(b2Contact* pContact)
     {
-        m_Ignored.erase(pContact);
+        if (m_Ignored.erase(pContact) > 0)
+            pContact->SetEnabled(true);
     }
 
     // How many times a seam contact was turned off, for logs and tests.

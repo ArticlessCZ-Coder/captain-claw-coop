@@ -62,6 +62,14 @@ depend on it). The filter therefore remembers which contacts it turned off
 and turns back on only those, so it never overrides the one-way platform
 logic in `BeginContact`.
 
+A contact that ends while the filter has it off is turned back on first
+thing in `EndContact`. The listener removes a one-way platform from the
+player's ground list only for an enabled contact. Without this, leaving a
+platform at the wrong moment left a phantom platform in the list: the player
+counted as on ground even in mid-air, `UpdateTeeterState` held him over the
+phantom's edge and zeroed his horizontal speed every frame, so he ran on the
+spot (playtest on level 1, found with the debug probe).
+
 ## Test
 
 `sh tools/seam-test/run.sh` (Git Bash, Visual Studio 2026 Build Tools)
@@ -130,6 +138,12 @@ The request and reply files are in `.gitignore`. A normal game only checks
 for the request file twice a second.
 
 ## Changelog
+
+- **2026-12-20:** Fixed a regression of SeamFilter: a one-way platform
+  contact that ended while filtered stayed in the ground list and froze the
+  player's horizontal movement. The probe now also prints foot contacts and
+  one-way grounds. Seam test and test-coop.ps1 pass; the owner's playtest is
+  pending.
 
 - **2026-12-20:** Added the live debugging probe and the stuck detector,
   after a playtest where Scarlet kept running on the spot on level 1.

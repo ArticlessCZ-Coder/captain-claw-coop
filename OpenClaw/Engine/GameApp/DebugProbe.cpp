@@ -75,6 +75,10 @@ namespace
             out << "  onGround " << pPhys->IsOnGround() << " falling " << pPhys->IsFalling()
                 << " jumping " << pPhys->IsJumping() << " climbing " << pPhys->IsClimbing()
                 << " onLadder " << pPhys->IsOnLadder() << " forcedUp " << pPhys->GetIsForcedUp() << "\n";
+            // Foot contacts include one-way grounds; a ground listed with no
+            // touching contact below is stale bookkeeping (SeamFilter.h).
+            out << "  footContacts " << pPhys->FootContactCount()
+                << " oneWayGrounds " << pPhys->OverlappingGroundCount() << "\n";
         }
         if (auto pAnim = MakeStrongPtr(pActor->GetComponent<AnimationComponent>()))
         {
