@@ -8,7 +8,7 @@
 - **Next step** — Play on two PCs on different networks. Check input latency, death, checkpoint recovery and map transitions under packet loss. Add sound events and a resumption ticket for full disconnects.
 - **Who is working** — Nobody. Ready for a two-network playtest.
 - **Blockers** — No second physical network is available in this workspace. The owner authorised only free service. Never activate paid relay traffic without new approval.
-- **Last verified** — Two isolated game instances on one PC. Local Worker via the actual menus loaded host-only level 2 and guest exit returned both to the menu. Public HTTPS pairing via test-viewer.ps1 -PublicRooms delivered 20 frames. A temporary level-finish event on the host took the viewer from 1 to 2 through the score screen without guest saves.
+- **Last verified** — The extracted Windows ZIP also passed test-viewer.ps1 -PublicRooms. Two isolated game instances on one PC. Local Worker via the actual menus loaded host-only level 2 and guest exit returned both to the menu. Public HTTPS pairing via test-viewer.ps1 -PublicRooms delivered 20 frames. A temporary level-finish event on the host took the viewer from 1 to 2 through the score screen without guest saves.
 
 ### How to pick up on a small token budget
 
@@ -203,7 +203,20 @@ drop updates if the buffered amount reaches 64 KiB.
   GameApp/Online.cpp, BaseGameApp.cpp and UserInterface/UserInterface.cpp.
   Communication does not start in solo or local play.
 
+### Windows test package
+
+The local release for commit 1faf366 is
+`Build_Release/Release/Captain-Claw-Coop-Online-1faf366.zip` (33,460,949 bytes).
+SHA-256 `22A6E815E8FC1B318793E5A288580E7163030389E506CACF8C76720E62D4D23B`.
+The ZIP stays outside Git. Extract to a new directory and add your own CLAW.REZ.
+It includes the companion, addresses, notices and sources. The packaged
+SDL2_gfx DLL uses the primitives and rotozoom sources from version 1.0.4,
+with the legacy lrint fallback disabled for modern MSVC. This avoids
+requiring the MSVCR120D debug runtime. See START-HERE.txt in the archive.
+
 ## Changelog
+
+- **2026-12-20 · Codex · package** — Verified ZIP integrity, excluded original game data, saves and build logs. Extracted into a temporary directory, added CLAW.REZ only there and confirmed 20 frames over WebRTC with public signalling. No package uploaded.
 
 - **2026-12-20 · Codex · verification** — Clean release build passed test-coop.ps1 levels 1–11, test-online.ps1 (49.9 ms average), test-viewer.ps1 and its -PublicRooms mode with 20 frames each. The two menu instances also passed online/games.mjs on level 2. Two distinct internet access networks and TURN remain untested.
 
