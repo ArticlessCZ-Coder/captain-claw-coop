@@ -6,7 +6,7 @@
 
 - **Done** — Public signalling, room expiry, one guest per code, Windows menu, Pion bridge and host-selected maps. The Worker is live on Workers Free. TURN is off.
 - **Next step** — Play on two PCs on different networks. Check input latency, death, checkpoint recovery and map transitions under packet loss. Add a resumption ticket for full disconnects.
-- **Who is working** — Nobody. Claude finished Codex's playtest script; local package v2026.12.20.003 passed every check. Not published: no GitHub release exists yet, so Update.exe has nothing to install.
+- **Who is working** — Nobody. Claude finished Codex's playtest script; package v2026.12.20.003 passed every check and is published as a GitHub prerelease (owner approved), so Update.exe can install it.
 - **Blockers** — No second physical network is available in this workspace. The owner authorised only free service. Never activate paid relay traffic without new approval.
 - **Last verified** — Host-selected voices and effects, four seconds of simulated packet loss and 20 fresh frames passed. The extracted Windows ZIP also passed test-viewer.ps1 -PublicRooms. Two isolated game instances on one PC. Local Worker via the actual menus loaded host-only level 2 and guest exit returned both to the menu. Public HTTPS pairing via test-viewer.ps1 -PublicRooms delivered 20 frames. A temporary level-finish event on the host took the viewer from 1 to 2 through the score screen without guest saves.
 
@@ -244,6 +244,8 @@ A development checkout or older companion without a marker may still join.
 This check is for compatibility, not authentication.
 
 ## Changelog
+
+- **2026-12-20 · Claude · release** — With the owner's approval published v2026.12.20.003 as a GitHub prerelease. The asset's SHA-256 digest matches the tested ZIP. Next: the two-network playtest.
 
 - **2026-12-20 · Claude · package** — Codex ran out of tokens with tools/build_playtest.ps1 uncommitted. Claude ran it with the Go 1.27.5 copy in `%TEMP%\claw-go1275` (Go is not on the system PATH). test-coop.ps1 levels 1–11, test-online.ps1 (49.9 ms), packet gap, local Worker, TestBridge, two-game menu test and F3 stats passed. Fixed the packager's `build.cmd` call (see UPDATES.md). v2026.12.20.003 passed TestRealPackage. Two networks remain untested; nothing published.
 
