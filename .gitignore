@@ -36,7 +36,6 @@ Build_Release/vim.exe.stackdump
 build-win/
 Build_Release/claw-link.exe
 Build_Release/claw-link-notices.txt
-Build_Release/online-service.txt
 online/node_modules/
 online/.wrangler/
 Build_Release/Release/

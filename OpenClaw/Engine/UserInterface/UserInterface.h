@@ -41,6 +41,7 @@ enum MenuPage
     MenuPage_Multiplayer,
     MenuPage_LocalCoop,
     MenuPage_OnlineCoop,
+    MenuPage_Host, MenuPage_Join, // Windows room actions.
     MenuPage_ChooseHero,
     MenuPage_PlayClaw, MenuPage_PlayScarlet, // Routes into the same campaign page.
     MenuPage_ReplayMovies,                 // Unused
@@ -166,6 +167,7 @@ private:
 
     // Claim devices before entering a campaign, with the original page behind it.
     void BeginAssignment(bool coop);
+    int m_MenuDevice = -1; // Last confirm device for online roles.
     int m_Claim = 0; // 0 off, 1 leader, 2 partner
     int m_LeaderDevice = -1; // Pending choice until both players confirm.
     bool m_TwoPlayers = false; // Solo needs only one confirmation.

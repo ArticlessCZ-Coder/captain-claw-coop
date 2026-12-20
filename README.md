@@ -22,7 +22,10 @@ reimplementation of *Captain Claw* (Monolith, 1997). Claw gets a partner:
 - **PvP arena**: Claw against Le Rauxe or Scarlet.
 - **Gamepad menus**: stick or d-pad to move, A to confirm, B to go back,
   Start to pause.
-- **Online co-op**: in progress.
+- **[Online co-op beta](ONLINE.md)** on Windows: share one short code in
+  Multiplayer → Online Coop. The host plays Claw and chooses a level.
+  Scarlet joins over encrypted WebRTC. No player accounts. Direct connections
+  only for now, so some networks cannot connect.
 
 ## Running it
 
@@ -30,6 +33,9 @@ You need your own copy of the original game: `CLAW.REZ` goes into
 `Build_Release/` and is never part of this repository. Build on Windows with
 Visual Studio Build Tools from Git Bash (`sh build_win.sh`), then start
 `Build_Release/openclaw-coop.exe` and choose **Multiplayer > Local Coop**.
+For online builds also run `& .\online\build.ps1` from PowerShell with Go
+1.27.5 installed. Keep the companion, its notices and online-service.txt
+beside the game. Players using the complete build need no developer tools.
 
 ## Documentation
 

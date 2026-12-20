@@ -460,6 +460,9 @@ flies in a bubble after a second. The log shows `bubble (off-screen)` and
 
 ## Changelog
 
+- **2026-12-20:** Online Coop now starts code-based multiplayer on Windows.
+  The host uses the local co-op level picker and saves. See ONLINE.md.
+
 - **2026-12-20:** Added controller assignment for solo and co-op, both-pad
   menu controls and automatic two-pad selection for direct launches.
 

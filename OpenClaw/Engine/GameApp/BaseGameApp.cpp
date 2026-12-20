@@ -10,6 +10,7 @@
 #include "../Util/Gamepad.h"
 #ifdef _WIN32
 #include "Online.h"
+#include "Internet.h"
 #include "OnlineView.h"
 #endif
 #include "../Resource/ResourceMgr.h"
@@ -421,22 +422,21 @@ void BaseGameApp::StepLoop() {
             HumanView* pView = GetHumanView();
             const bool bInGame = m_pGame->GetGameState() == GameState_IngameRunning;
 #ifdef _WIN32
+            Online::PumpRoom();
             Online::Poll(bInGame && !(pView && pView->IsIngameMenuVisible()));
 #endif
-#ifdef _WIN32
-            if (!Online::Viewer())
-#endif
-                Gamepad::PumpMenuKeys(!bInGame || (pView && pView->IsIngameMenuVisible()), bInGame);
+            Gamepad::PumpMenuKeys(!bInGame || (pView && pView->IsIngameMenuVisible()), bInGame);
         }
 
         // Handle all input events
         while (SDL_PollEvent(&event))
         {
 #ifdef _WIN32
-            if (Online::Viewer() && event.type != SDL_WINDOWEVENT && event.type != SDL_QUIT)
+            if (Online::Viewer() && !Online::RoomVisible() && event.type != SDL_WINDOWEVENT && event.type != SDL_QUIT)
             {
                 if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE)
                 {
+                    if (Online::LeaveGuest()) continue;
                     SDL_Event quit = {};
                     quit.type = SDL_QUIT;
                     SDL_PushEvent(&quit);
@@ -465,7 +465,7 @@ void BaseGameApp::StepLoop() {
                 // Once resources are loaded the viewer never advances local physics.
                 if (Online::Viewer() && m_pGame->GetGameState() == GameState_IngameRunning)
                     Online::TickViewer();
-                else
+                else if (!(Online::WaitingForInput() && m_pGame->GetGameState()==GameState_IngameRunning))
 #endif
                     m_pGame->VOnUpdate(elapsedTime);
 #ifdef _WIN32
@@ -562,6 +562,7 @@ void BaseGameApp::OnEvent(SDL_Event& event)
         case SDL_QUIT:
 #ifdef _WIN32
             Online::CloseViewer();
+            Online::EndRoom();
 #endif
         case SDL_APP_TERMINATING:
         {

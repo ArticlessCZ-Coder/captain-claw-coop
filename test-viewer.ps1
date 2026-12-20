@@ -1,5 +1,23 @@
 # Run two instances in isolated directories. The viewer must never save.
-param([ValidateRange(5,120)][int]$TimeoutSeconds = 20)
+param([ValidateRange(5,120)][int]$TimeoutSeconds = 20, [switch]$PublicRooms)
+# Opt in to a real HTTPS room. Codes stay in anonymous pipes only.
+function Start-Companion($Command) {
+    $info = [Diagnostics.ProcessStartInfo]::new()
+    $info.FileName = "$src\claw-link.exe"
+    $info.WorkingDirectory = $src
+    $info.CreateNoWindow = $true
+    $info.UseShellExecute = $false
+    $info.RedirectStandardInput = $true
+    $info.RedirectStandardOutput = $true
+    $child = [Diagnostics.Process]::Start($info)
+    $child.StandardInput.WriteLine($Command)
+    return $child
+}
+function Read-Response($Child, $Pattern) {
+    $line=$Child.StandardOutput.ReadLineAsync()
+    if (!$line.Wait(45000) -or $line.Result -notmatch $Pattern) {throw 'WebRTC pairing failed'}
+    return $Matches[1]
+}
 $ErrorActionPreference = 'Stop'
 $src = Join-Path $PSScriptRoot 'Build_Release'
 $tmpRoot = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path
@@ -13,6 +31,7 @@ try {
     Copy-Item -LiteralPath "$src\scarlet-frames" -Destination $dir -Recurse
     $p = Start-Process -FilePath "$dir\openclaw-coop.exe" -WorkingDirectory $dir -ArgumentList '--online-loopback' -PassThru -WindowStyle Hidden
     $viewer = $null
+    $sender = $receiver = $null
     try {
         $watch = [Diagnostics.Stopwatch]::StartNew()
         do {
@@ -24,6 +43,14 @@ try {
         $client = (New-Item -ItemType Directory -Path "$dir\viewer").FullName
         Get-ChildItem -LiteralPath $dir -File | Where-Object { $_.Name -notin 'log.txt','COOP-SAVES.XML','SAVES.XML' } | Copy-Item -Destination $client
         Copy-Item -LiteralPath "$dir\scarlet-frames" -Destination $client -Recurse
+        if ($PublicRooms) {
+            $sender = Start-Companion "host $port"
+            $code = Read-Response $sender '^CODE ([A-Z2-9]{8})$'
+            $receiver = Start-Companion "join $code"
+            $port = Read-Response $receiver '^READY ([0-9]+)$'
+            $null = Read-Response $sender '^READY ([0-9]+)$'
+            'Public room and WebRTC connected'
+        }
         $viewer = Start-Process -FilePath "$client\openclaw-coop.exe" -WorkingDirectory $client -ArgumentList "--online-view $port" -PassThru -WindowStyle Hidden
         $watch.Restart()
         do {
@@ -46,6 +73,13 @@ try {
         Get-Content "$dir\viewer\log.txt" -Tail 15 -ErrorAction SilentlyContinue
         throw
     } finally {
+        foreach ($companion in @($sender,$receiver)) {
+            if ($companion) {
+                $companion.StandardInput.Close()
+                if (!$companion.WaitForExit(3000)) {$companion.Kill(); $companion.WaitForExit()}
+                $companion.Dispose()
+            }
+        }
         foreach ($process in @($viewer,$p)) {
             if ($process) {
                 if (!$process.HasExited) { $process.Kill(); $process.WaitForExit() }

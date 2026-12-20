@@ -2,6 +2,9 @@
 #include "../Util/Gamepad.h"
 #include "../GameApp/Coop.h"
 #include "../GameApp/Solo.h"
+#ifdef _WIN32
+#include "../GameApp/Internet.h"
+#endif
 #include <SDL2/SDL_image.h>
 #include "../Resource/ResourceCache.h"
 
@@ -24,6 +27,8 @@ std::map<std::string, MenuPage> g_StringToMenuPageEnumMap =
     { "MenuPage_Multiplayer",                   MenuPage_Multiplayer },
     { "MenuPage_LocalCoop",                     MenuPage_LocalCoop },
     { "MenuPage_OnlineCoop",                    MenuPage_OnlineCoop },
+    { "MenuPage_Host", MenuPage_Host },
+    { "MenuPage_Join", MenuPage_Join },
     { "MenuPage_ChooseHero",                    MenuPage_ChooseHero },
     { "MenuPage_PlayClaw",                      MenuPage_PlayClaw },
     { "MenuPage_PlayScarlet",                   MenuPage_PlayScarlet },
@@ -586,6 +591,20 @@ void ScreenElementMenu::VOnRender(uint32 msDiff)
     SDL_RenderCopy(m_pRenderer, m_pBackground->GetTexture(), &backgroundRect, NULL);
 
     assert(m_pActiveMenuPage);
+#ifdef _WIN32
+    if (m_MenuType==MenuType_MainMenu && Online::RoomVisible())
+    {
+        if (!m_ClaimTitle) m_ClaimTitle=MenuLabel("ONLINE COOP","InactiveImage",true);
+        if (m_ClaimTitle)
+        {
+            SDL_Rect r={int((320-m_ClaimTitle->GetWidth()/2)*g_MenuScale.x),int(155*g_MenuScale.y),
+                int(m_ClaimTitle->GetWidth()*g_MenuScale.x),int(m_ClaimTitle->GetHeight()*g_MenuScale.y)};
+            SDL_RenderCopy(m_pRenderer,m_ClaimTitle->GetTexture(),nullptr,&r);
+        }
+        Online::DrawRoom(m_pRenderer);
+    }
+    else
+#endif
     if (m_Claim)
     {
         // Align to the same 640 x 480 grid as the campaign buttons.
@@ -622,6 +641,10 @@ void ScreenElementMenu::BeginAssignment(bool coop)
 
 bool ScreenElementMenu::VOnEvent(SDL_Event& evt)
 {
+#ifdef _WIN32
+    if (m_MenuType==MenuType_MainMenu && Online::RoomEvent(evt)) return true;
+    if (evt.type==SDL_KEYDOWN) m_MenuDevice=Gamepad::ConfirmSource(evt.key);
+#endif
     if (m_Claim)
     {
         if (evt.type != SDL_KEYDOWN || evt.key.repeat) return true;
@@ -758,6 +781,13 @@ static bool AddCampaignPages(TiXmlElement& menu)
             label(first, 210, "Active", "MenuPage_PlayClaw");
             label(second, 245, "Inactive", "MenuPage_PlayScarlet");
         }
+#ifdef _WIN32
+        else if (online)
+        {
+            label(first,210,"Active","MenuPage_Host");
+            label(second,245,"Inactive","MenuPage_Join");
+        }
+#endif
         else if (first)
         {
             label(first, 210, online ? "Disabled" : "Active", online ? nullptr : "MenuPage_LocalCoop");
@@ -773,7 +803,9 @@ static bool AddCampaignPages(TiXmlElement& menu)
             {
                 TiXmlElement back(*item);
                 back.FirstChildElement("GeneratedEvent")->FirstChildElement("PageName")->FirstChild()->SetValue(parent);
+#ifndef _WIN32
                 if (online) back.FirstChildElement("State")->FirstChild()->SetValue("Active");
+#endif
                 page.InsertEndChild(back);
             }
         }
@@ -863,7 +895,10 @@ bool ScreenElementMenu::Initialize(TiXmlElement* pElem)
         if (Coop().enabled)
         {
             m_DefaultMenuPage = MenuPage_LocalCoop;
-            BeginAssignment(true);
+#ifdef _WIN32
+            if (!Online::RoomVisible())
+#endif
+                BeginAssignment(true);
         }
     }
 
@@ -908,6 +943,15 @@ void ScreenElementMenu::SwitchPageDelegate(IEventDataPtr pEventData)
     // solo campaign page. Level and checkpoint pages keep their stock routes.
     if (m_MenuType == MenuType_MainMenu && m_MenuPageMap.count(MenuPage_ChooseHero))
     {
+#ifdef _WIN32
+        if (pageType==MenuPage_Host || pageType==MenuPage_Join)
+        {
+            m_ClaimTitle=MenuLabel("ONLINE COOP","InactiveImage",true);
+            Online::OpenRoom(pageType==MenuPage_Host,m_MenuDevice);
+            return;
+        }
+        if (pageType==MenuPage_Multiplayer || pageType==MenuPage_Main) Online::EndRoom();
+#endif
         if (pageType == MenuPage_PlayClaw || pageType == MenuPage_PlayScarlet)
         {
             SelectedHero() = pageType == MenuPage_PlayScarlet ? SoloHero::Scarlet : SoloHero::Claw;

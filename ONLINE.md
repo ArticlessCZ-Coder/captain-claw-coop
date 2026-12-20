@@ -2,18 +2,13 @@
 
 ## Handover between Codex and Claude
 
-**Updated 2026-12-20 · Codex · phase 2 in progress**
+**Updated 2026-12-20 · Codex · Windows online beta**
 
-- **Done** — Multiplayer → Online Coop shows Host Game and Join Game, disabled.
-  The O key opens the page, Back, Escape and B return to Multiplayer.
-  `AddCampaignPages` is in `OpenClaw/Engine/UserInterface/UserInterface.cpp`.
-- **Done** — Phase 1. The real game takes input from a test process and returns numbered state.
-- **In progress** — Phase 2. A second game instance as a client on the same PC.
-- **Next step** — Connect Host Game and Join Game to the bridge. Send the map number in Draw, load the matching map after a complete frame and test the 1 → 2 transition without the client writing saves.
-- **Who is working** — Codex, online/ and the online menu and transport in OpenClaw/Engine.
-- **Blockers** — None for the next local test. An operator account will be needed only
-  to deploy the internet service. No secrets in the documentation.
-- **Last verified** — Local room expiry and WebRTC round trip passed. Previous tests — `test-online.ps1` passed (49.8 ms to a confirmed frame), `test-viewer.ps1` received 20 frames on the first map. `test-coop.ps1` passed locally on maps 1–11.
+- **Done** — Public signalling, room expiry, one guest per code, Windows menu, Pion bridge and host-selected maps. The Worker is live on Workers Free. TURN is off.
+- **Next step** — Play on two PCs on different networks. Check input latency, death, checkpoint recovery and map transitions under packet loss. Add sound events and a resumption ticket for full disconnects.
+- **Who is working** — Nobody. Ready for a two-network playtest.
+- **Blockers** — No second physical network is available in this workspace. The owner authorised only free service. Never activate paid relay traffic without new approval.
+- **Last verified** — Two isolated game instances on one PC. Local Worker via the actual menus loaded host-only level 2 and guest exit returned both to the menu. Public HTTPS pairing via test-viewer.ps1 -PublicRooms delivered 20 frames. A temporary level-finish event on the host took the viewer from 1 to 2 through the score screen without guest saves.
 
 ### How to pick up on a small token budget
 
@@ -33,48 +28,46 @@ Changelog entry template:
 
 `Date · agent · phase | result | files / commit | test and result | remaining / blocker`
 
-## What the players will see
+## Play online on Windows
 
-1. The host chooses **Host Game**. The game shows a one-time code, for example
-   `K7M4-9X2P`, a **Copy Code** button and a waiting status.
-2. The other player chooses **Join Game**, pastes the code with Ctrl+V or
-   types it, and confirms with **Connect**. Accept lower and upper case,
-   ignore spaces and dashes. The players exchange just one code.
-3. Both see the connection status and the level choice. In the first version
-   the host controls Claw and picks from their co-op campaign, the guest
-   controls Scarlet. Later offer swapping roles and choosing keyboard or
-   gamepad.
-4. On a dropout pause the game briefly and try to reconnect automatically.
-   If that fails, offer a retry or a return to the menu. Tell apart an
-   invalid code, a full room, a different game version and an unavailable
-   service.
+Both players need the same build and their own CLAW.REZ. Start
+`openclaw-coop.exe` and choose **Multiplayer → Online Coop**.
 
-The players need no accounts, extra software, public IP, manual address
-exchange, port forwarding or router changes. Each needs their own install
-with `CLAW.REZ` and a compatible game version. Not even a relay guarantees a
-connection on a network that blocks all the traffic needed.
+1. Choose **Host Game** for Claw. A, Enter or C copies the eight-character
+   code. Send it privately to the other player. It expires in three minutes.
+2. Choose **Join Game** for Scarlet. Type the code or paste with Ctrl+V.
+   Case, spaces and dashes are ignored. With a controller use up/down to
+   cycle letters, right to advance and left to correct. A or Enter connects.
+3. The host chooses New Game or Load Game using their co-op progress.
+   The guest follows automatically. Only the host saves. Use the same
+   controls as [local co-op](COOP.md). Select the menu action with your pad
+   to play on it. Guest Start or Escape leaves the session.
+4. The game freezes host simulation after 1.5 seconds without guest input.
+   The guest retries the handshake every 500 ms after a three-second timeout.
+   A pause or score screen retains the last guest frame and shows a waiting
+   message after one second. On a closed channel or after another 20 seconds
+   of lost contact, return to the menu and create a fresh code.
+
+There are no player accounts or manual router settings. Share codes only
+with trusted friends. The signalling service exchanges temporary WebRTC
+session descriptions, including network addresses. Direct connections expose
+the connection address to the other player. Some networks block direct ICE.
+Try another network if connection fails. No relay is active.
 
 ## Approved direction and technical choices
 
 - **Room** — A Cloudflare Worker pairs two clients through a short code and
   hands them what they need to connect. Each room needs temporary state and
-  atomic acceptance of exactly one guest. A Durable Object is the candidate.
-  Regular game traffic must not flow through the Worker.
-- **Transport** — ICE with STUN tries a direct path over IPv4 or IPv6. If the
-  clients cannot connect directly, fall back to a TURN relay automatically.
-  The player switches nothing. The original plan with UPnP, the public
-  ntfy.sh mailbox and manual exchange of IPs or long codes is replaced by
-  this.
-- **Room protection** — A random code with a short lifetime and a limited
-  number of attempts. Invalidate the code once connected. Use a separate
-  temporary credential for reconnecting. Connect to the service over HTTPS;
-  game traffic is encrypted, also through the relay. Never log codes,
-  credentials or player addresses.
-- **The library is an open choice.** Check e.g. WebRTC DataChannels through
-  libdatachannel, Win32 support, licences and the build. ENet from the
-  original plan is a candidate if a usable integration with ICE, TURN and
-  encryption is shown. Do not maintain two different game protocols.
-  [Why TURN](https://webrtc.org/getting-started/turn-server).
+  atomic acceptance of exactly one guest. A SQLite Durable Object serializes
+  room operations. Normal gameplay packets go directly between players.
+- **Transport** — The packaged Go companion uses Pion WebRTC v4 (ICE, STUN,
+  DTLS and SCTP). Its stdin/stdout pipes carry setup information and status.
+  Only the existing local UDP protocol crosses the encrypted DataChannel.
+  No public UDP listener is added to the engine. A future relay requires
+  explicit approval. [Why TURN](https://webrtc.org/getting-started/turn-server).
+- **Room protection** — HTTPS, random single-use codes, rate limits and
+  independent ephemeral host and guest tokens. The relay is disabled.
+  Never log codes, credentials or player addresses.
 
 ## Game model
 
@@ -100,12 +93,12 @@ modes free of any internet dependency.
 
 | Phase | Status | Verify before marking done |
 |---|---|---|
-| 0 · Menu | Skeleton done | Host Game and Join Game are visible and disabled. |
+| 0 · Menu | Windows tested | Host Game and Join Game start pairing from the menu. |
 | 1 · Local transport | Done | Two processes on one PC exchange input and numbered state without an account and without the cloud. Measure latency and reject another protocol version. |
-| 2 · Playable LAN | Two instances on one PC, map 1 | On two instances movement, jumping, fighting, pickups, death, checkpoints and level transitions work. Only the host saves. |
-| 3 · Rooms | Worker tested locally | The host creates a code, the second player joins, a third is refused. Check code expiry and room teardown. Locally first. |
-| 4 · Internet | WebRTC round trip verified on one PC | On different networks verify a direct connection and a forced TURN relay. Measure data use in both modes. |
-| 5 · Dropouts and comfort | Waiting | Verify reconnecting, resynchronisation after a return, pause, ping, error messages and hero choice. |
+| 2 · Playable LAN | Two instances, levels 1 and 2 verified | On two instances movement, jumping, fighting, pickups, death, checkpoints and level transitions work. Only the host saves. |
+| 3 · Rooms | Public HTTPS pairing tested | The host creates a code, the second player joins, a third is refused. Check code expiry and room teardown. Locally first. |
+| 4 · Internet | Public signalling + WebRTC on one PC, no TURN | On different networks verify a direct connection and a forced TURN relay. Measure data use in both modes. |
+| 5 · Dropouts and comfort | Pause, retry, leave implemented | Verify reconnecting, resynchronisation after a return, pause, ping, error messages and hero choice. |
 
 For every game change build with `sh build_win.sh`, run `& .\test-coop.ps1`
 for local regression, and report the two-process network test separately,
@@ -143,17 +136,21 @@ In `GameApp/Online.cpp` ViewHello (7) also asks for Draw (8). The client
 assembles only complete frames, interpolates the camera and objects and
 draws them in the host's order over its local map. PidLoader and
 RauxControllableComponent assign IDs to images. On the client BaseGameApp
-skips simulation during play. GameHUD reads the host's values. So far only
-the first map; sound synchronisation and level transitions are missing.
+skips simulation during play. GameHUD reads the host's values. Draw word 14 holds the level
+number in bits 8 and up, and the charge bit in bit 0. Only levels 1–11
+are accepted. On a change the viewer resets its scene after a full frame.
+Guest sound events, score animations, full reconnection after process exit
+and on-screen ping are still outstanding.
 
-## What the owner will need to provide
+## Live service
 
-- **Nothing for now.** Phases 1 and 2 and a local room prototype need no
-  account, domain, router access or payment method.
-- **Before a public deployment** create or use their own Cloudflare account
-  and log in locally to deploy the Worker. Check service availability,
-  current plans and any billing requirement. No custom domain is planned for
-  the prototype.
+`Build_Release/online-service.txt` contains the public origin
+https://claw-coop-rooms.captain-claw-coop.workers.dev. On 2026-12-20 the owner authorised
+deployment on Workers Free only. The operator registered the workers.dev
+subdomain and deployed `online/worker.mjs` with Wrangler. No account data
+belongs in the game package. Wrangler is for the operator only.
+[Cloudflare SQLite Durable Objects on Workers Free](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+
 - **Before enabling TURN** confirm the budget. The default requirement is
   USD 0. Do not enable paid traffic without the owner's consent. If zero cost
   cannot be guaranteed, keep the public relay off and state the limitation.
@@ -195,7 +192,28 @@ an unordered DataChannel with zero retries. The test sends 16 bytes in and
 1168 back through two UDP sockets. Limit each message to 1200 bytes and
 drop updates if the buffered amount reaches 64 KiB.
 
+### End-to-end tests
+
+- From online/ run `node games.mjs` to launch a local Worker and disposable
+  game copies. The test drives only those windows. The code passes in memory
+  via a localhost test server. It never uses the system clipboard.
+- From the root run `& .\test-viewer.ps1 -PublicRooms` to use the live service
+  and two real companion binaries, or omit the switch for loopback only.
+- The full menu and viewer implementation lives in GameApp/Internet.cpp,
+  GameApp/Online.cpp, BaseGameApp.cpp and UserInterface/UserInterface.cpp.
+  Communication does not start in solo or local play.
+
 ## Changelog
+
+- **2026-12-20 · Codex · verification** — Clean release build passed test-coop.ps1 levels 1–11, test-online.ps1 (49.9 ms average), test-viewer.ps1 and its -PublicRooms mode with 20 frames each. The two menu instances also passed online/games.mjs on level 2. Two distinct internet access networks and TURN remain untested.
+
+- **2026-12-20 · Codex · 0/2/4/5** — Added active room menu, clipboard and controller entry, level sync, waiting overlay and guest exit. Two-game tests passed for public pairing, local menus, level 2, and return to menu. A temporary host test completed level 1 and verified level 2 loaded on the viewer. Removed the test hook and rebuilt.
+
+- **2026-12-20 · Codex · 4** — Public certificate active. test-viewer.ps1 -PublicRooms passed with 20 frames and Go TestBridge passed in 2.09 s using the public service. Working on transient disconnects and returning to the menu.
+
+- **2026-12-20 · Codex · 3/4** — Local two-game test passed on host-selected level 2. Published Worker 44aedba2-7074-458b-ab2e-6fde5913c3dd to the authorised free account without TURN. The new hostname initially returned a TLS handshake error. Retry test-viewer.ps1 -PublicRooms.
+
+- **2026-12-20 · Codex · 0/2/4** — Host Game and Join Game exchanged 20 complete frames on level 1. The test incorrectly required an AI/physics regroup log on the guest. Move that assertion to the host in online/test-games.ps1.
 
 - **2026-12-20 · Codex · 4** — Local WebRTC test passed in 1.07 s, including room polling. Module verification and the license bundle passed. No external ICE or relay test yet.
 

@@ -4,6 +4,9 @@
 #endif
 #include <winsock2.h>
 #include "Online.h"
+#include "Internet.h"
+#include "../Events/Events.h"
+#include "../Events/EventMgr.h"
 #include "BaseGameApp.h"
 #include "BaseGameLogic.h"
 #include "Coop.h"
@@ -169,6 +172,40 @@ namespace
 
 namespace Online
 {
+    // Bound only to the loopback adapter; the bridge handles all public traffic.
+    int LocalPort()
+    {
+        sockaddr_in local = {};
+        int size = sizeof(local);
+        return getsockname(host.socketId,reinterpret_cast<sockaddr*>(&local),&size) ? 0 : ntohs(local.sin_port);
+    }
+
+    void ResetTransport()
+    {
+        CloseViewer();
+        if (host.socketId != INVALID_SOCKET) { closesocket(host.socketId); WSACleanup(); }
+        host = Host();
+        client = ViewerState();
+        recording = wantsView = false;
+        catalog = Catalog();
+        drawList.clear();
+    }
+
+    // Distinguish a paused host (heartbeats but no frames) from packet loss.
+    bool MissingPeer()
+    {
+        const auto now=SDL_GetTicks();
+        return Viewer() ? !client.joined || now-client.lastPacket>1500 :
+            !host.session || now-host.lastSeen>1500;
+    }
+
+    bool HostIdle()
+    {
+        return Viewer() && client.current.seq && SDL_GetTicks()-client.current.arrived>1000;
+    }
+
+    int ReceivedLevel() { return int(client.current.flags >> 8); }
+
     bool StartHost()
     {
         WSADATA data;
@@ -182,7 +219,7 @@ namespace Online
         u_long nonblocking = 1;
         if (bind(host.socketId, reinterpret_cast<sockaddr*>(&local), size) ||
             getsockname(host.socketId, reinterpret_cast<sockaddr*>(&local), &size) ||
-            ioctlsocket(host.socketId, FIONBIO, &nonblocking)) return false;
+            ioctlsocket(host.socketId, FIONBIO, &nonblocking)) { ResetTransport(); return false; }
         LOG("[ONLINE] Loopback port " + std::to_string(ntohs(local.sin_port)));
         return true;
     }
@@ -195,6 +232,12 @@ namespace Online
         host.playing = playing && Coop().ready;
         if (!host.playing || now - host.lastSeen >= NeutralMs) host.Neutral();
         if (host.session && now - host.lastSeen >= DropMs) host.Drop();
+        // Keep the guest connected while the host selects a level or pauses.
+        if (host.session && !host.playing && now-host.lastSent >= 500)
+        {
+            Reply(host.peer,Welcome,host.session);
+            host.lastSent=now;
+        }
         for (unsigned i = 0; i < MaxPackets; ++i)
         {
             sockaddr_in source = {};
@@ -329,7 +372,7 @@ namespace Online
             Word msg[Capacity] = {Magic, Version, Draw, host.session, host.sequence, i, chunks,
                 Word(camera.x), Word(camera.y), Word(score->GetScore()), Word(lives->GetLives()),
                 Word(ammo->GetActiveAmmoType()), ammo->GetRemainingActiveAmmo(),
-                Word(Coop().reviveMs), Word(Coop().charging), Word(drawList.size())};
+                Word(Coop().reviveMs), Word(Coop().charging) | (Word(g_pApp->GetGameLogic()->GetCurrentLevelData()->GetLevelNumber()) << 8), Word(drawList.size())};
             int n = HeaderWords;
             for (size_t j = i * PerChunk; j < (i+1)*PerChunk && j < drawList.size(); ++j)
                 for (Word v : drawList[j]) msg[n++] = v;
@@ -343,6 +386,9 @@ namespace Online
     static void AcceptDraw(const Word* msg, int words, Word now)
     {
         if (words < HeaderWords || msg[4] <= client.current.seq || msg[4] < client.pending.seq) return;
+        // The level is an index into local game data, never a remote path.
+        if ((msg[14]>>8)<1 || (msg[14]>>8)>11 || msg[11]>=AmmoType_Max ||
+            msg[9]>999999999 || msg[10]>999 || msg[12]>999 || msg[13]>60000) return;
         const Word i = msg[5], count = msg[6], total = msg[15];
         if (!total || total > MaxChunks * PerChunk || count != (total+PerChunk-1)/PerChunk || i >= count) return;
         const Word first = i*PerChunk;
@@ -362,7 +408,7 @@ namespace Online
             client.receivedMask = 0;
             client.chunkCount = count;
         }
-        if (next.sprites.size() != total || client.chunkCount != count) return;
+        if (next.flags != msg[14] || next.sprites.size() != total || client.chunkCount != count) return;
         for (Word j = 0; j < length; ++j)
         {
             const Word* data = msg + HeaderWords + j*SpriteWords;
@@ -379,7 +425,7 @@ namespace Online
         client.priorPositions.clear();
         for (const auto& s : client.previous.sprites) client.priorPositions[s[0]] = s;
         Coop().reviveMs = int(msg[13]);
-        Coop().charging = client.current.flags != 0;
+        Coop().charging = (client.current.flags & 1) != 0;
         if (!client.previous.seq) client.completeFrames = 0;
         if (++client.completeFrames == 20) LOG("[ONLINE] Received 20 complete frames");
         if (!client.previous.seq) LOG("[ONLINE] First complete frame, actors " + std::to_string(total));
@@ -418,7 +464,7 @@ namespace Online
                 source.sin_addr.s_addr != host.peer.sin_addr.s_addr) continue;
             for (int j = 0; j < bytes/4; ++j) msg[j] = ntohl(msg[j]);
             if (msg[0] != Magic || msg[1] != Version || msg[3] != client.token) continue;
-            if (msg[2] == Welcome)
+            if (msg[2] == Welcome && bytes == 16)
             {
                 if (!client.joined) LOG("[ONLINE] Viewer joined");
                 client.joined = true;
@@ -426,6 +472,8 @@ namespace Online
             }
             else if (client.joined && msg[2] == Snapshot && bytes == 64 && msg[4] > client.stateSeq)
             {
+                if (msg[9]>999 || msg[12]>999 || msg[13]>=AmmoType_Max || msg[14]>999 ||
+                    msg[15]>1 || msg[10]>100000 || msg[11]>100000) continue;
                 client.stateSeq = msg[4];
                 client.lastPacket = now;
                 client.health = int(msg[9]);
@@ -451,7 +499,20 @@ namespace Online
             }
             return;
         }
-        const Word bits = InputBits();
+        auto logic = g_pApp->GetGameLogic();
+        const int level = ReceivedLevel();
+        if (level && logic->GetGameState()==GameState_IngameRunning &&
+            logic->GetCurrentLevelData()->GetLevelNumber()!=level)
+        {
+            // Change maps only after an entire authoritative frame has arrived.
+            client.previous = ViewFrame();
+            client.priorPositions.clear();
+            logic->SetLevelData(std::make_shared<LevelData>(level,true,0));
+            IEventMgr::Get()->VTriggerEvent(IEventDataPtr(new EventData_Request_Reset_Level()));
+            return;
+        }
+        // The guest cannot steer through the level picker or the host pause screen.
+        const Word bits = logic->GetGameState()==GameState_Menu || HostIdle() ? 5 : InputBits();
         if (bits == client.lastBits && now-client.lastSend < 16) return;
         Word msg[] = {Magic, Version, Input, client.token, ++client.nextInput, bits};
         for (auto& field : msg) field = htonl(field);

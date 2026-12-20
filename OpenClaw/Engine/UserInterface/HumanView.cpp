@@ -1,4 +1,7 @@
 #include "HumanView.h"
+#ifdef _WIN32
+#include "../GameApp/Internet.h"
+#endif
 #include "../GameApp/BaseGameApp.h"
 #include "../GameApp/ScarletVoice.h"
 #include "../GameApp/Coop.h"
@@ -105,6 +108,9 @@ void HumanView::VOnRender(uint32 msDiff)
 
         if (!m_bPostponeRenderPresent)
         {
+#ifdef _WIN32
+            Online::DrawConnection(renderer);
+#endif
             SDL_RenderPresent(renderer);
         }
     }
