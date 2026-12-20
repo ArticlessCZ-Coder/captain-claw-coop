@@ -16,12 +16,9 @@ Claw's controller with her drawings (`SoloScarlet` in
 | Agile but fragile | Done |
 | Dodge flip | On hold |
 | Perfect parry | On hold |
-| Throwing knives | On hold |
+| Throwing knives | Done in local and online co-op |
 
-The owner put the other three on hold the same day: gameplay should not
-change too much. They first play with the faster, more fragile Scarlet and
-decide then. Each of the three would also need new animations from Codex.
-The designs below stay as the starting point if they come back.
+Dodge and parry remain on hold for playtesting.
 
 ## 1. Agile but fragile
 
@@ -58,14 +55,24 @@ with 100 health is clamped to 75 when it is restored. The log shows
   1.5 s deals double damage.
 - Projectiles blocked this way fly back at enemies.
 
-## 4. Throwing knives (on hold)
+## 4. Throwing knives
 
-- Y throws a knife instead of Claw's pistol, magic and dynamite; Claw keeps
-  all ammunition pickups.
-- She carries 3 knives. A thrown knife sticks where it lands and is picked
-  up again by touching it.
-- The knife image needs to be chosen or drawn (Codex), recorded in this
-  document with its origin.
+Y with slot one selected throws a knife. LB still cycles to magic and
+dynamite. Claw keeps the bullets, including pickups collected by Scarlet.
+Solo uses Claw's controller and the PvP arena still disables ranged combat.
+
+- `CoopSession` starts each level with three knives. The host tracks elapsed
+  simulation time in `RauxControllableComponent::VUpdate`. One returns every
+  4000 ms until full. Throws and weapon switches preserve partial progress.
+  This allows a burst followed by 12 seconds to refill from empty, measured
+  from the first throw. No pickup, save format or protocol change is needed.
+- `ActorTemplates::CreateScarletKnife` uses player bullet collisions, 20 damage
+  and speed 9.5 to preserve the pistol's effect on enemies and crates.
+  Both level 3 and 4 Cut Throat definitions reference the level 3 projectile.
+  Its PID in `/LEVEL3/IMAGES/KNIFE/` and Claw's sword swish come from the
+  player's proprietary Monolith CLAW.REZ. No archive data is bundled.
+- `test-online.ps1` cycles back to knives and checks the host snapshot after
+  three throws, an empty attempt and all three refills.
 
 ## Testing
 
@@ -78,6 +85,8 @@ was tried.
   not checked in play yet.
 
 ## Changelog
+
+- **2026-12-20:** Resumed knives only. Timed refills replace the proposed retrieval mechanic.
 
 - **2026-12-20:** Created with the owner's choice of four mechanics.
   Implemented "agile but fragile".

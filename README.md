@@ -5,7 +5,7 @@
 A fan-made, non-commercial two-player extension of
 [OpenClaw](https://github.com/pjasicek/OpenClaw), the open-source
 reimplementation of *Captain Claw* (Monolith, 1997). Claw gets a partner:
-**Scarlet**, a sharp-tongued fox with a sword, pistol, magic and dynamite.
+**Scarlet**, a sharp-tongued fox with a sword, throwing knives, magic and dynamite.
 
 ## Features
 
@@ -14,7 +14,9 @@ reimplementation of *Captain Claw* (Monolith, 1997). Claw gets a partner:
 - **Controller-only play**: navigate menus with either gamepad. Press A to
   claim a hero in solo or local co-op, or Enter to use the keyboard.
 - **Local co-op campaign**: two gamepads or a keyboard and a gamepad,
-  levels 1-11 with shared lives, ammo and treasure.
+  levels 1-11 with shared lives, magic, dynamite and treasure.
+- **Scarlet's throwing knives** in local and online co-op replace her pistol.
+  She carries three and recovers one every four seconds, even while using another weapon.
 - **Co-op camera** in the style of modern 2D Mario games: a shared view, and
   a player who falls behind floats back in a bubble.
 - **Voices**: Scarlet has her own voice lines, and she and Claw talk to

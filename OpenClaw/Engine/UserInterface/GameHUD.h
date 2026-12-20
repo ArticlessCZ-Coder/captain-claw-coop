@@ -62,6 +62,8 @@ private:
     void DrawPartner();
     int m_LastHealth = -1, m_LastAmmo = -1;
     shared_ptr<Image> m_PartnerHealth[HEALTH_NUMBERS_COUNT];
+    // Reuse the projectile PID for the partner's first weapon slot.
+    shared_ptr<Image> m_KnifeIcon;
     shared_ptr<Image> m_PartnerAmmo[AMMO_NUMBERS_COUNT];
     SDL_Texture* m_Portrait = nullptr; // Idle frame cropped to Scarlet's face.
 

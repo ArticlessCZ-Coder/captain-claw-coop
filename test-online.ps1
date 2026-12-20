@@ -79,6 +79,39 @@ try {
         $stopped = $state[10]
         foreach ($i in 1..4) { $state = Receive-GamePacket 5 }
         if ($stopped -ge $before -or [math]::Abs($state[10]-$stopped) -gt 1) { throw "Neutral timeout failed $before -> $stopped -> $($state[10]), ack $($state[5])" }
+        # Cycle back to knives. Keep sending neutral packets between presses.
+        $seq = 17
+        function Send-KnifeInput([int]$bits, [int]$duration) {
+            $end = $watch.ElapsedMilliseconds + $duration
+            do {
+                $script:seq++
+                Send-GamePacket 4 @($script:seq,$bits)
+                do {
+                    $sample = Receive-GamePacket 5
+                    if ($watch.ElapsedMilliseconds -gt $end + 2000) { throw 'Knife input not acknowledged' }
+                } until ($sample[5] -eq $script:seq)
+            } until ($watch.ElapsedMilliseconds -ge $end)
+            return $sample
+        }
+        foreach ($i in 1..2) {
+            $null = Send-KnifeInput 261 55
+            $state = Send-KnifeInput 5 80
+        }
+        if ($state[13] -ne 0 -or $state[14] -ne 3) { throw "Expected three knives $state" }
+        foreach ($count in 2,1,0,0) {
+            $null = Send-KnifeInput 69 60
+            $state = Send-KnifeInput 5 700
+            if ($state[14] -ne $count) { throw "Expected $count knives, got $state" }
+        }
+        foreach ($count in 1,2,3) {
+            $deadline = $watch.ElapsedMilliseconds + 5500
+            do {
+                $state = Send-KnifeInput 5 80
+                if ($watch.ElapsedMilliseconds -gt $deadline) { throw "Refill timeout $state" }
+            } until ($state[14] -ge $count)
+            if ($state[14] -ne $count) { throw "Skipped a knife $state" }
+        }
+        "PASS: three throws, empty input, three single refills."
         Send-GamePacket 6
         $stats = $times | Measure-Object -Average -Maximum
         "PASS: version, 16 inputs, ordering, movement $startX -> $before, weapon, timeout. Input to snapshot avg $([math]::Round($stats.Average,1)) ms, max $($stats.Maximum) ms."

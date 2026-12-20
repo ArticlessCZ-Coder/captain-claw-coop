@@ -199,6 +199,7 @@ namespace ActorTemplates
     // This is used by the game itself
     StrongActorPtr CreateActorPickup(PickupType pickupType, const Point& position, bool isStatic = false);
     StrongActorPtr CreatePowerupSparkleActor(int cycleDuration);
+    StrongActorPtr CreateScarletKnife(Direction direction, const Point& position, int sourceActorId);
     StrongActorPtr CreateClawProjectile(AmmoType ammoType, Direction direction, const Point& position, int sourceActorId, const Point& initialImpulse);
     StrongActorPtr CreateProjectile(const std::string &imageSet, uint32 damage, DamageType damageType, Direction direction, const Point& position, CollisionFlag collisionFlag, uint32 collisionMask, int sourceActorId);
     StrongActorPtr CreateAreaDamage(const Point& position, const Point& size, int32 damage, CollisionFlag collisionFlag, const std::string& shape, DamageType damageType, Direction hitDirection, int sourceActorId, const Point& positionOffset = Point(0, 0), const std::string& imageSet = "", zIndexes zCoord = zIndexes::MinIndex);

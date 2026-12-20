@@ -105,6 +105,8 @@ X on the ground picks a slash (40 %), a stab (25 %), a punch (15 %) or a kick (2
 
 ## Changelog
 
+- **2026-12-20:** Co-op knives reuse poses 26/96 standing, 22/45 low and 46/98 airborne. Release starts at 150/275/50 ms respectively and lasts 145 ms. Recovery ends at 650/825/275 ms.
+
 - **2026-12-19:** Translated to English and renamed from `SCARLET_ANIMACE.md`.
 - **2026-12-19:** Solo Scarlet maps her drawings onto player 1's 58 clips
   and uses the same directional flip as the second player.

@@ -286,7 +286,21 @@ void ScreenElementHUD::DrawPartner()
         for (int i = 0; i < HEALTH_NUMBERS_COUNT; ++i)
             digit(m_PartnerHealth[i], 28 + i * 11 + m_PartnerHealth[i]->GetOffsetX(), 2);
     }
-    icon(team.weapon == AmmoType_Magic ? "magic" : team.weapon == AmmoType_Dynamite ? "dynamite" : "pistol");
+    if (team.weapon == AmmoType_Pistol)
+    {
+        if (!m_KnifeIcon)
+        {
+            auto files = g_pApp->GetResourceCache()->GetAllFilesInDirectory("/level3/images/knife");
+            if (!files.empty())
+                m_KnifeIcon = PidResourceLoader::LoadAndReturnImage(files.front().c_str(), g_pApp->GetCurrentPalette());
+        }
+        if (m_KnifeIcon)
+        {
+            SDL_Rect dest = { 2, 46, 26, 10 };
+            SDL_RenderCopy(m_pRenderer, m_KnifeIcon->GetTexture(), nullptr, &dest);
+        }
+    }
+    else icon(team.weapon == AmmoType_Magic ? "magic" : "dynamite");
     for (int i = 0; i < AMMO_NUMBERS_COUNT; ++i)
         digit(m_PartnerAmmo[i], 30 + i * (m_PartnerAmmo[i]->GetWidth() + m_PartnerAmmo[i]->GetOffsetX()), 43);
 

@@ -104,10 +104,8 @@ namespace
     const char* SFX_SWORD = "/claw/sounds/swordswish.wav";
     const char* SFX_PUNCH = "/claw/sounds/leftswing1.wav";
     const char* SFX_KICK = "/claw/sounds/uppercut1.wav";
-    const char* SFX_PISTOL = "/claw/sounds/gunshot.wav";
     const char* SFX_MAGIC = "/claw/sounds/1002.wav";
     const char* SFX_DYNAMITE = "/claw/sounds/dynathrw.wav";
-    const char* SFX_EMPTY_PISTOL = "/claw/sounds/drygunshot1.wav";
     const char* SFX_EMPTY_MAGIC = "/claw/sounds/emptymagic.wav";
     // WALK.ANI frames 4 and 9, LAND.ANI frame 1. A short drop plays a single
     // footstep at volume 150 instead, as ClawControllableComponent does.
@@ -590,6 +588,18 @@ void RauxControllableComponent::VUpdate(uint32 msDiff)
 
     if (Coop().enabled)
     {
+        // Tick in simulation time even with magic or dynamite equipped.
+        if (Coop().knives < CoopSession::KnifeCapacity)
+        {
+            Coop().knifeRefillMs += msDiff;
+            while (Coop().knifeRefillMs >= KnifeIntervalMs && Coop().knives < CoopSession::KnifeCapacity)
+            {
+                ++Coop().knives;
+                Coop().knifeRefillMs -= KnifeIntervalMs;
+            }
+            if (Coop().knives == CoopSession::KnifeCapacity) Coop().knifeRefillMs = 0;
+        }
+        if (Coop().weapon == AmmoType_Pistol) Coop().ammo = Coop().knives;
         if (m_State != RauxState_Attacking) Coop().charging = false;
         UpdateCoop(msDiff);
     }
@@ -746,7 +756,7 @@ void RauxControllableComponent::UpdateScarlet(uint32 msDiff)
     m_pRenderComponent->SetPoseOverride(m_ScarletFrames[frame], angle);
 }
 
-// The ammo pool lives on Claw so checkpoints and the existing pickup logic
+// Magic and dynamite live on Claw so checkpoints and the existing pickup logic
 // stay authoritative. Never change his selected weapon when Scarlet fires.
 void RauxControllableComponent::UpdateRanged(uint32 msDiff, bool pressed, bool held, bool cycle)
 {
@@ -758,7 +768,9 @@ void RauxControllableComponent::UpdateRanged(uint32 msDiff, bool pressed, bool h
     if (cycle && m_State != RauxState_Attacking)
         team.weapon = (team.weapon + 1) % AmmoType_Max;
     const auto type = static_cast<AmmoType>(team.weapon);
-    team.ammo = ammo->GetRemainingAmmo(type);
+    const bool knife = type == AmmoType_Pistol;
+    team.ammo = knife ? team.knives : ammo->GetRemainingAmmo(type);
+    if (knife && !team.knives && m_State != RauxState_Attacking) return;
 
     if (pressed && m_State != RauxState_Attacking)
     {
@@ -801,29 +813,34 @@ void RauxControllableComponent::UpdateRanged(uint32 msDiff, bool pressed, bool h
                 impulse = m_ShotAir ? Point(3.2,0) : Point(power, -power);
             }
             const Point offset(m_Direction == Direction_Left ? -50 : 50, m_ShotLow ? 20 : -20);
-            ActorTemplates::CreateClawProjectile(type, m_Direction,
+            if (knife)
+                ActorTemplates::CreateScarletKnife(m_Direction,
+                    m_pPositionComponent->GetPosition() + offset, m_pOwner->GetGUID());
+            else ActorTemplates::CreateClawProjectile(type, m_Direction,
                 m_pPositionComponent->GetPosition() + offset, m_pOwner->GetGUID(), impulse);
-            PlayEffect(type == AmmoType_Pistol ? SFX_PISTOL : type == AmmoType_Magic ? SFX_MAGIC : SFX_DYNAMITE,
+            PlayEffect(knife ? SFX_SWORD : type == AmmoType_Magic ? SFX_MAGIC : SFX_DYNAMITE,
                 m_pPositionComponent->GetPosition());
             if (!g_pApp->GetGameCheats()->clawInfiniteAmmo)
-                ammo->AddAmmo(type, -1);
-            team.ammo = ammo->GetRemainingAmmo(type);
+            {
+                if (knife) --team.knives;
+                else ammo->AddAmmo(type, -1);
+            }
+            team.ammo = knife ? team.knives : ammo->GetRemainingAmmo(type);
             LOG("[COOP] Scarlet fired " + ToStr(team.weapon) + ", remaining " + ToStr(team.ammo));
             // The chances Claw has (ControllableComponent::OnFire): a third
             // of the standing shots, dynamite a third of that.
             if (!m_ShotLow && !m_ShotAir)
             {
-                if (type == AmmoType_Pistol) ScarletVoice::Say(ScarletVoice::Line_Pistol, 33);
-                else if (type == AmmoType_Magic) ScarletVoice::Say(ScarletVoice::Line_Magic, 33);
-                else ScarletVoice::Say(ScarletVoice::Line_Dynamite, 11);
+                if (type == AmmoType_Magic) ScarletVoice::Say(ScarletVoice::Line_Magic, 33);
+                else if (!knife) ScarletVoice::Say(ScarletVoice::Line_Dynamite, 11);
             }
         }
         else
         {
             m_ShotFrame = m_ShotLow ? 74 : m_ShotAir ? 78 : 70;
             // Claw's EMPTYDYNAMITE animation has no sound either.
-            if (type != AmmoType_Dynamite)
-                PlayEffect(type == AmmoType_Pistol ? SFX_EMPTY_PISTOL : SFX_EMPTY_MAGIC,
+            if (type == AmmoType_Magic)
+                PlayEffect(SFX_EMPTY_MAGIC,
                     m_pPositionComponent->GetPosition());
             ScarletVoice::Say(ScarletVoice::Line_Refuse, 50);
             ReturnToPhysicsState();
@@ -833,9 +850,10 @@ void RauxControllableComponent::UpdateRanged(uint32 msDiff, bool pressed, bool h
 
     if (type == AmmoType_Pistol)
     {
-        const int base = m_ShotAir ? 78 : m_ShotLow ? 74 : 70;
-        m_ShotFrame = base + (m_AttackMs < hit / 2 ? 0 : m_AttackMs < hit ? 1 :
-            m_AttackMs < hit + 50 ? 2 : m_AttackMs < end - 65 ? 3 : 0);
+        // Hold the extended arm for 145 ms so the release reads even in a jump.
+        const bool release = m_AttackMs >= hit && m_AttackMs < hit + 145;
+        m_ShotFrame = m_ShotAir ? (release ? 98 : 46) :
+            m_ShotLow ? (release ? 45 : 22) : (release ? 96 : 26);
     }
     else if (type == AmmoType_Magic)
         m_ShotFrame = m_AttackMs < hit ? (m_ShotLow ? 74 : m_ShotAir ? 78 : 82) :

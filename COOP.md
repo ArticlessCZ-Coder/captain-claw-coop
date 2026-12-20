@@ -93,7 +93,7 @@ shoot, right Ctrl to switch weapons.
 | A | jump, let go of a rope. Every fourth jump is a forward flip. Jumping the other way within 150 ms of running gives a backflip, out of turn. |
 | X | melee attack. On the ground a random slash / thrust / punch / kick, with ↓ a low slash, in the air an air slash. |
 | Y | shoot the current weapon. Dynamite charges while held. |
-| LB | switch weapon (pistol → magic → dynamite) |
+| LB | switch weapon (pistol for Claw or knives for Scarlet → magic → dynamite) |
 | B or RB | block, with ↓ a low block |
 | Back | bubble: Scarlet flies to Claw (see "Bubble") |
 | Start | opens the menu (pause), see "Gamepad in menus" |
@@ -126,10 +126,10 @@ as Claw, with the same falloff by distance from the camera:
 | punch | `LEFTSWING1` | hit |
 | kick | `UPPERCUT1` | hit |
 | fire / frost / lightning sword | also `FIRESWORD` / `ICESWORD` / `LIGHTSWORD` | attack start |
-| pistol | `GUNSHOT` | shot |
+| throwing knife | `SWORDSWISH` | release |
 | magic | `1002` | shot |
 | dynamite | `DYNATHRW` | throw |
-| pistol without ammo | `DRYGUNSHOT1` | instead of the shot |
+| no knives left | silent | no attack until a knife returns |
 | magic without ammo | `EMPTYMAGIC` | instead of the shot |
 | walking | `LEFTFOOT1`, `RIGHTFOOT1` | 5th and 10th frame of the walk cycle (after 320 and 720 ms, then every 800 ms), as in `WALK.ANI` |
 | landing from above `clawMinFallHeight` | `LAND` | landing |
@@ -256,8 +256,9 @@ the SDL key events a keyboard would send. It is called from the main loop in
   campaign leader. Health and items applied to the collector
   (`ApplyToCollector()`) stay with Scarlet. Dead Scarlet picks up nothing.
   Each item can be taken only once by the team (`m_CollectedByTeam`).
-- **Shared ammo.** Scarlet shoots from Claw's supply. Pistol, magic and
-  dynamite are one shared pool.
+- **Ammo.** Both heroes share magic and dynamite. Bullets go to Claw.
+  Scarlet starts each level with three [knives](SCARLET_MECHANICS.md).
+  One returns every four seconds of play until full.
 - **Power-ups.** A power-up Claw picks up also goes to Scarlet (catnip speed,
   invisibility, invulnerability, swords).
 - **Scarlet's death.** She lies down for 2.5 s (`reviveMs`), then comes back
@@ -363,7 +364,7 @@ score with the chest and, under it, the timer of a temporary power. Solo and
 PvP keep the original layout.
 
 - The heart shows each character's own health. The icon under it matches the
-  weapon that player has chosen. Both draw from the same ammo supply.
+  weapon that player has chosen. Only magic and dynamite share counts.
 - The portraits show the same number of campaign lives left. A life is lost
   when Claw dies. Under Scarlet's portrait the seconds to her return count
   down while she is dead. Other states are `BUBBLE` while she returns in a
@@ -461,6 +462,8 @@ flies in a bubble after a second. The log shows `bubble (off-screen)` and
   data. They are in `.gitignore` and stay local.
 
 ## Changelog
+
+- **2026-12-20:** Scarlet now has three rechargeable knives in her pistol slot.
 
 - **2026-12-20:** GAME in HOST GAME and JOIN GAME was taken from the
   disabled (brown) Game Lobby image, so it stayed unlit next to the bright

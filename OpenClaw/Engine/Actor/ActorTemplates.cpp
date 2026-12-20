@@ -2519,6 +2519,15 @@ namespace ActorTemplates
         return CreateAndReturnActor(CreateXmlData_PowerupSparkleActor("GAME_SPARKLE", cycleDuration));
     }
 
+    StrongActorPtr CreateScarletKnife(Direction direction, const Point& position, int sourceActorId)
+    {
+        // Both Cut Throats use this art. Keep the player hit mask, speed and damage.
+        auto actor = CreateXmlData_ClawProjectileActor(AmmoType_Pistol, direction, position, sourceActorId, Point(0,0));
+        DO_AND_CHECK(SetTiXmlNodeValue(actor, "Actor.ActorRenderComponent.ImagePath", std::string("/LEVEL3/IMAGES/KNIFE/*")));
+        DO_AND_CHECK(SetTiXmlNodeValue(actor, "Actor.ActorRenderComponent.Mirrored", direction == Direction_Left));
+        return CreateAndReturnActor(actor);
+    }
+
     StrongActorPtr CreateClawProjectile(AmmoType ammoType, Direction direction, const Point& position, int sourceActorId, const Point& initialImpulse)
     {
         return CreateAndReturnActor(CreateXmlData_ClawProjectileActor(ammoType, direction, position, sourceActorId, initialImpulse));

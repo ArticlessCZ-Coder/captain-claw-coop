@@ -48,9 +48,12 @@ struct CoopSession
     // Level start: regroup once Claw first lands.
     bool initialSpawn = true;
     // Scarlet's selected ranged weapon (an AmmoType, cycled with LB; saved in
-    // checkpoints) and how much of it is left in Claw's shared ammo pool.
+    // checkpoints) and its visible count. Only magic and dynamite are shared.
     int weapon = 0;
-    int ammo = 0;
+    static constexpr int KnifeCapacity = 3;
+    int ammo = KnifeCapacity;
+    int knives = KnifeCapacity;
+    uint32 knifeRefillMs = 0;
     // Scarlet is holding fire to charge dynamite.
     bool charging = false;
     // A boss intro is playing: the camera stays on Claw and Scarlet's input is ignored.

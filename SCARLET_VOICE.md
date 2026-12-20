@@ -249,7 +249,7 @@ works:
 | Line | When | Chance | Delay | Where in the code |
 |---|---|---|---|---|
 | kill | she kills an enemy in melee | 36 % (as Claw) | — | `EnemyAIComponent::VOnHealthBelowZero` |
-| pistol | standing pistol shot | 33 % (as Claw) | — | `UpdateRanged` |
+| pistol | retired in co-op | never for knives | — | reserved |
 | magic | standing magic shot | 33 % | — | `UpdateRanged` |
 | dynamite | standing dynamite throw | 11 % (as Claw) | — | `UpdateRanged` |
 | refuse | shooting without ammo | 50 % | — | `UpdateRanged` |
@@ -327,6 +327,8 @@ kill, joy, refusal or waiting. A missing recording stays silent. Environment
 and weapon sounds play as in the original campaign.
 
 ## Changelog
+
+- **2026-12-20:** Co-op knife throws suppress pistol lines.
 
 - **2026-12-19:** Translated to English and renamed from SCARLET_HLASKY.md.
   The Czech meanings of the lines were dropped.

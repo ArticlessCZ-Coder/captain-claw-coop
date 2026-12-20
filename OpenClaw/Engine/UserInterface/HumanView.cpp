@@ -472,7 +472,7 @@ void HumanView::AmmoUpdatedDelegate(IEventDataPtr pEventData)
         shared_ptr<EventData_Updated_Ammo> pCastEventData = static_pointer_cast<EventData_Updated_Ammo>(pEventData);
 
         // Shared pickups and shots also update Scarlet during a bubble or a block.
-        if (Coop().ready && pCastEventData->GetAmmoType() == Coop().weapon)
+        if (Coop().ready && Coop().weapon != AmmoType_Pistol && pCastEventData->GetAmmoType() == Coop().weapon)
             Coop().ammo = pCastEventData->GetAmmoCount();
 
         // TODO: This should be more generic
