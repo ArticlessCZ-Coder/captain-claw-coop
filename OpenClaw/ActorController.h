@@ -33,6 +33,8 @@ private:
 
     shared_ptr<SceneNode> m_pControlledObject;
     float m_Speed;
+    // The release ends a charged shot even if the pad was unplugged.
+    bool m_PadFiring = false;
 
     std::map<int, bool> m_InputKeys;
 

@@ -1,7 +1,7 @@
 # Local co-op: Claw + Scarlet
 
-A campaign for two players at one computer. Claw plays on the keyboard,
-Scarlet on a gamepad. This mode is the base for online co-op: all of the
+A campaign for two players at one computer. Use two controllers or one
+controller and a keyboard in either order. This mode is the base for online co-op: all of the
 second player's state lives in one structure (`Coop.h`), which is what has to
 be synchronised over the network. Online co-op is described in
 [ONLINE.md](ONLINE.md).
@@ -53,8 +53,37 @@ was synthesised with ElevenLabs (Creator plan, commercial licence). See
 
 ## Controls
 
+### Choose devices
+
+In **Multiplayer → Local Coop**, first claim **Player One (Claw)**, then
+**Player Two (Scarlet)**. Press **A** on the controller you want to use or
+**Enter** on the keyboard. B or Escape at the second prompt resets the first
+choice. The same device cannot claim both heroes. The choice lasts through
+level changes and is independent of saves. To swap roles, go back to
+Multiplayer and enter Local Coop again. In Single Player, select a hero and
+claim just one device.
+
+For direct launches without menus, `--coop` and `--coop-continue` use the
+first two SDL controllers in order if both are connected at startup.
+Otherwise Claw uses the keyboard and Scarlet uses the first controller.
+Use `--coop-menu` to choose manually.
+
+**Player One on a controller** (also solo Scarlet) uses the left stick or
+d-pad to move, duck and climb, A to jump, X for melee, Y to shoot (hold to
+charge dynamite), and LB to cycle weapons. Start pauses from either pad.
+**Player Two on the keyboard** uses arrows, Space, left Ctrl, left Alt and
+right Ctrl for the same actions, plus left Shift to block and Backspace
+to regroup.
+
+`ScreenElementMenu::BeginAssignment` uses the campaign PCX glyphs and passes
+the confirming device to `Gamepad::Assign` after the final choice. The log
+uses -1 for keyboard and 0 or 1 for pad slots. `ActorController::OnUpdate`
+reads the leader and `RauxControllableComponent::ReadInput` reads the partner.
+SDL slots are checked every second when empty. An already open joystick
+cannot be assigned to another slot when SDL renumbers devices after a disconnect.
+
 **Claw (keyboard):** arrows, Space to jump, left Ctrl to attack, left Alt to
-shoot, as in the original game.
+shoot, right Ctrl to switch weapons.
 
 **Scarlet (gamepad, Xbox layout):**
 
@@ -117,7 +146,7 @@ animations play their sounds and none of this is used.
 In `Build_Release/openclaw-coop.exe` without parameters choose
 **Single Player**, then **Claw** or **Scarlet**. Claw is the default. On the
 hero page the shortcuts **C** and **S**, arrows and Enter, and the usual
-gamepad menu controls all work. Then choose **New Game** or **Load Game**.
+gamepad menu controls all work. Claim your device, then choose **New Game** or **Load Game**.
 Back or Escape from that menu returns to the hero choice.
 
 Both heroes share the solo saves and unlocked levels in `SAVES.XML` (or the
@@ -127,7 +156,7 @@ reached with Claw can be loaded as Scarlet and the other way round. Local
 Coop stays separate.
 
 Solo Scarlet uses player one's controls, physics, hits and weapons. She is
-played on the keyboard like Claw. The second player's block is not added to
+played on the keyboard or gamepad like Claw. The second player's block is not added to
 the solo controls. Top right she has her own portrait. The game needs all
 102 frames `scarlet-frames/0.png` to `101.png`. If any fails to load, it
 logs an error and uses Claw.
@@ -194,14 +223,14 @@ return to a specific checkpoint as well.
 The game's menus only understand keys. `Gamepad::PumpMenuKeys`
 (`Util/Gamepad.cpp`) therefore queues, every frame before events are read,
 the SDL key events a keyboard would send. It is called from the main loop in
-`BaseGameApp.cpp`. The first gamepad, Scarlet's, drives it.
+`BaseGameApp.cpp`. Either pad can navigate and pause.
 
 | Button | In a menu | In play |
 |---|---|---|
-| left stick, d-pad ↑↓ | up and down arrows | (Scarlet) |
-| left stick, d-pad ←→ | left and right arrows (volume sliders) | (Scarlet) |
-| A | Enter: confirm | (Scarlet) |
-| B | Escape: back | (Scarlet) |
+| left stick, d-pad ↑↓ | up and down arrows | assigned hero |
+| left stick, d-pad ←→ | left and right arrows (volume sliders) | assigned hero |
+| A | Enter: confirm | assigned hero |
+| B | Escape: back | assigned hero |
 | Start | in a level Escape (closes the menu or goes one page back), outside a level Enter | Escape: opens the menu |
 
 - The menu is active when the game is not in `GameState_IngameRunning`
@@ -210,10 +239,8 @@ the SDL key events a keyboard would send. It is called from the main loop in
 - A held direction repeats: the first move at once, the next after 400 ms,
   then every 130 ms (`MENU_REPEAT_DELAY_MS`, `MENU_REPEAT_INTERVAL_MS`). The
   menu itself ignores repeated keys (`repeat`).
-- The menu keeps its own record of held buttons, separate from Scarlet's, so
-  a press in the menu is never "eaten" from Scarlet or the other way round.
-  While the menu is open the pad is read through `Gamepad::Read`, so that
-  after the menu closes Scarlet does not take a still-held A for a new jump.
+- Each pad has separate menu button and repeat state. Holding A through
+  confirmation will not jump until the button is released and pressed again.
 - B in a menu is only the B button, not RB, although RB also blocks in play.
 - On the first page of the main menu B leads to the quit prompt, like Escape
   on the keyboard.
@@ -432,6 +459,9 @@ flies in a bubble after a second. The log shows `bubble (off-screen)` and
   data. They are in `.gitignore` and stay local.
 
 ## Changelog
+
+- **2026-12-20:** Added controller assignment for solo and co-op, both-pad
+  menu controls and automatic two-pad selection for direct launches.
 
 - **2026-12-19:** Documentation translated to English, as everything
   published on GitHub is. SCARLET_HLASKY.md is now SCARLET_VOICE.md,

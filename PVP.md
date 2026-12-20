@@ -10,6 +10,10 @@ The first step towards co-op: two players at one computer in the boss arena of l
 
 ## Controls
 
+With two controllers connected at startup, the first controls Claw
+(stick or d-pad, A to jump, X to attack) and the second controls the rival.
+Both can pause with Start. With one controller, use the layout below.
+
 | | Claw (keyboard) | Le Rauxe (Xbox controller) |
 |---|---|---|
 | Move | arrows | left stick / d-pad |
@@ -58,6 +62,9 @@ Every fourth Scarlet jump has a forward flip (8 drawn poses, 24 phases of 15 ms)
 [Timing overview](SCARLET_ANIMATION.md) · [Animation player](Build_Release/scarlet-animations.html)
 
 ## Changelog
+
+- **2026-12-20:** Direct PvP launches assign two connected gamepads in SDL
+  order using `Gamepad::AutoAssignOnStartup`.
 
 - **2026-12-19:** Translated to English.
 - **2026-12-19:** Scarlet in PvP uses the same directional flips as in co-op.

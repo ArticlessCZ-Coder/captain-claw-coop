@@ -1,4 +1,5 @@
 #include "UserInterface.h"
+#include "../Util/Gamepad.h"
 #include "../GameApp/Coop.h"
 #include "../GameApp/Solo.h"
 #include <SDL2/SDL_image.h>
@@ -166,6 +167,7 @@ static shared_ptr<Image> MenuLabel(const std::string& text, const std::string& s
         {'I', {"008_options",76,87,4}}, {'E', {"010_help",31,54,4}},
         {'W', {"singleplayer/001_newgame",52,83,4}}, {'R', {"015_credits",28,52,4}},
         {'H', {"010_help",4,29,4}}, {'S', {"008_options",139,158,4}},
+        {'Y', {"003_multiplayer",183,207,6}},
         {'T', {"008_options",52,75,4}}, {'J', {"003_multiplayer",38,57,6}},
         // The entire disabled GAME word is already present in GAME LOBBY.
         {'G', {"multiplayer/005_gamelobby",5,109,4}}
@@ -584,15 +586,78 @@ void ScreenElementMenu::VOnRender(uint32 msDiff)
     SDL_RenderCopy(m_pRenderer, m_pBackground->GetTexture(), &backgroundRect, NULL);
 
     assert(m_pActiveMenuPage);
-    m_pActiveMenuPage->VOnRender(msDiff);
+    if (m_Claim)
+    {
+        // Align to the same 640 x 480 grid as the campaign buttons.
+        auto draw = [&](shared_ptr<Image> label, int y)
+        {
+            if (!label) return;
+            SDL_Rect dst = {int((320 - label->GetWidth()/2) * g_MenuScale.x),
+                int(y * g_MenuScale.y), int(label->GetWidth() * g_MenuScale.x),
+                int(label->GetHeight() * g_MenuScale.y)};
+            SDL_RenderCopy(m_pRenderer, label->GetTexture(), nullptr, &dst);
+        };
+        draw(m_ClaimTitle, 155);
+        draw(m_ClaimHero, 210);
+        draw(m_ClaimHint, 255);
+    }
+    else m_pActiveMenuPage->VOnRender(msDiff);
 
     // Restore scale
     Point scale = Point(g_pApp->GetGameConfig()->scale, g_pApp->GetGameConfig()->scale);
     SDL_RenderSetScale(m_pRenderer, (float)scale.x, (float)scale.y);
 }
 
+// The device that confirms owns this character, regardless of SDL enumeration.
+void ScreenElementMenu::BeginAssignment(bool coop)
+{
+    m_TwoPlayers = coop;
+    m_Claim = 1;
+    m_ClaimTitle = MenuLabel(coop ? "LOCAL COOP" : "SINGLE PLAYER", "InactiveImage", true);
+    m_ClaimHero = MenuLabel(coop ? "PLAYER ONE   CLAW" :
+        (SelectedHero() == SoloHero::Scarlet ? "SCARLET" : "CLAW"), "ActiveImage", false);
+    m_ClaimHint = MenuLabel("PRESS A OR ENTER", "InactiveImage", false);
+    LOG("[INPUT] Choose P1");
+}
+
 bool ScreenElementMenu::VOnEvent(SDL_Event& evt)
 {
+    if (m_Claim)
+    {
+        if (evt.type != SDL_KEYDOWN || evt.key.repeat) return true;
+        const auto key = evt.key.keysym.sym;
+        if (key == SDLK_ESCAPE)
+        {
+            if (m_Claim == 2) { BeginAssignment(true); return true; }
+            m_Claim = 0;
+            return m_pActiveMenuPage->VOnEvent(evt);
+        }
+        if (key != SDLK_RETURN && key != SDLK_KP_ENTER) return true;
+        const int device = Gamepad::ConfirmSource(evt.key);
+        if (m_Claim == 2 && device == m_LeaderDevice)
+        {
+            m_ClaimHint = MenuLabel(device == Gamepad::Keyboard ? "PRESS A" :
+                "OTHER CONTROL", "ActiveImage", false);
+            return true;
+        }
+        if (m_Claim == 1) m_LeaderDevice = device;
+        if (m_Claim == 1 && m_TwoPlayers)
+        {
+            m_Claim = 2;
+            m_ClaimHero = MenuLabel("PLAYER TWO   SCARLET", "ActiveImage", false);
+            if (device == Gamepad::Keyboard)
+                m_ClaimHint = MenuLabel("PRESS A", "InactiveImage", false);
+            LOG("[INPUT] Choose P2");
+        }
+        else
+        {
+            Gamepad::Assign(m_LeaderDevice, m_TwoPlayers ? device : 0);
+            m_Claim = 0;
+        }
+        IEventMgr::Get()->VTriggerEvent(IEventDataPtr(new EventData_Request_Play_Sound(
+            SoundInfo(SOUND_MENU_SELECT_MENU_ITEM))));
+        return true;
+    }
     return m_pActiveMenuPage->VOnEvent(evt);
 }
 
@@ -795,7 +860,11 @@ bool ScreenElementMenu::Initialize(TiXmlElement* pElem)
         expanded.reset(new TiXmlElement(*pElem));
         if (!AddCampaignPages(*expanded)) return false;
         pElem = expanded.get();
-        if (Coop().enabled) m_DefaultMenuPage = MenuPage_LocalCoop;
+        if (Coop().enabled)
+        {
+            m_DefaultMenuPage = MenuPage_LocalCoop;
+            BeginAssignment(true);
+        }
     }
 
     // Load all menu pages
@@ -842,6 +911,7 @@ void ScreenElementMenu::SwitchPageDelegate(IEventDataPtr pEventData)
         if (pageType == MenuPage_PlayClaw || pageType == MenuPage_PlayScarlet)
         {
             SelectedHero() = pageType == MenuPage_PlayScarlet ? SoloHero::Scarlet : SoloHero::Claw;
+            BeginAssignment(false);
             pageType = MenuPage_SinglePlayer;
         }
         else if (pageType == MenuPage_SinglePlayer)
@@ -851,6 +921,8 @@ void ScreenElementMenu::SwitchPageDelegate(IEventDataPtr pEventData)
         }
         else if (pageType == MenuPage_Main && m_pActiveMenuPage == m_MenuPageMap[MenuPage_SinglePlayer])
             pageType = MenuPage_ChooseHero;
+        if (pageType == MenuPage_LocalCoop && m_pActiveMenuPage == m_MenuPageMap[MenuPage_Multiplayer])
+            BeginAssignment(true);
         if (pageType == MenuPage_LocalCoop || pageType == MenuPage_Main || pageType == MenuPage_ChooseHero)
             SelectedHero() = SoloHero::Claw;
     }

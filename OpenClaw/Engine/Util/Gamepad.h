@@ -3,9 +3,8 @@
 
 #include <SDL2/SDL.h>
 
-// Polled gamepad state for one player. The engine's own input goes through
-// the keyboard handler of the human view and knows nothing about gamepads;
-// this sits beside it so player two can be read without touching that path.
+// Shared input layout for the leader and partner. Controllers poll their
+// assigned devices independently of menu navigation.
 //
 // Pads are opened lazily and reopened after being unplugged, so it does not
 // matter whether the pad is connected before the game starts.
@@ -34,10 +33,19 @@ struct GamepadState
 
 namespace Gamepad
 {
-    // padIndex counts connected game controllers, 0 is the first one.
+    // -1 is the keyboard. Physical slots stay stable across SDL index changes.
+    constexpr int Keyboard = -1;
+    int ConfirmSource(const SDL_KeyboardEvent& key);
+    void Assign(int leader, int partner);
+    // Launchers without menus pick two pads when both are present.
+    void AutoAssignOnStartup();
+    bool LeaderUsesPad();
+    GamepadState Leader();
+
+    // Read(0) is the partner in local co-op and the default pad otherwise.
     GamepadState Read(int padIndex);
 
-    // Lets the first pad drive the menus, which only understand keys: it
+    // Lets either pad drive the menus, which only understand keys: it
     // pushes the key events a keyboard player would send (COOP.md, "Menu
     // gamepadem"). Call once a frame before the SDL event queue is polled.
     //   bMenuActive: a menu or a non-gameplay screen has the input (main

@@ -1,8 +1,8 @@
 #pragma once
 #include "../SharedDefines.h"
 
-// Local co-op campaign: Claw on the keyboard, Scarlet (a second player driven
-// by RauxControllableComponent) on the gamepad. See COOP.md.
+// Local co-op campaign: Claw leads, Scarlet uses RauxControllableComponent.
+// Either player can claim a controller or the keyboard. See COOP.md.
 //
 // Everything the engine needs to know about the second player lives here, so
 // that an online mode later has a single struct to replicate.
@@ -20,7 +20,7 @@ struct CoopSession
     // Both players exist in the current level and are linked up. Co-op logic
     // (regroup, camera, friendly fire) does nothing until this is set.
     bool ready = false;
-    // Scarlet's gamepad is plugged in (the HUD shows "PAD" when it is not).
+    // Scarlet's assigned input is available (the HUD shows "PAD" when it is not).
     bool connected = false;
     // Actor IDs of the campaign leader and the partner in the current level.
     uint32 claw = INVALID_ACTOR_ID;

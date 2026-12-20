@@ -157,7 +157,11 @@ bool BaseGameApp::Initialize(int argc, char** argv)
             Coop().enabled = true;
             Coop().resume = mode == "--coop-continue";
             m_DebugOptions.bSkipMenu = mode != "--coop-menu";
-            if (m_DebugOptions.bSkipMenu) m_DebugOptions.skipMenuToLevel = 1;
+            if (m_DebugOptions.bSkipMenu)
+            {
+                Gamepad::AutoAssignOnStartup();
+                m_DebugOptions.skipMenuToLevel = 1;
+            }
             LOG("[COOP] Local campaign");
             break;
         }
@@ -165,6 +169,7 @@ bool BaseGameApp::Initialize(int argc, char** argv)
         if (scarlet || std::string(argv[argIdx]) == "--pvp")
         {
             PvPState& pvp = GetPvPState();
+            Gamepad::AutoAssignOnStartup();
             pvp.bEnabled = true;
             pvp.scarletPreview = scarlet;
             if (scarlet) pvp.clawDistanceFromBoss = 125.0;

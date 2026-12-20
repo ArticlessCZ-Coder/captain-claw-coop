@@ -164,6 +164,12 @@ private:
     shared_ptr<Image> m_pBackground;
     SDL_Renderer* m_pRenderer;
 
+    // Claim devices before entering a campaign, with the original page behind it.
+    void BeginAssignment(bool coop);
+    int m_Claim = 0; // 0 off, 1 leader, 2 partner
+    int m_LeaderDevice = -1; // Pending choice until both players confirm.
+    bool m_TwoPlayers = false; // Solo needs only one confirmation.
+    shared_ptr<Image> m_ClaimTitle, m_ClaimHero, m_ClaimHint; // Cached PCX labels.
     MenuPageMap m_MenuPageMap;
     shared_ptr<ScreenElementMenuPage> m_pActiveMenuPage;
 };

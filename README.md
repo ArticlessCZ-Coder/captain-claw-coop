@@ -9,7 +9,9 @@ reimplementation of *Captain Claw* (Monolith, 1997). Claw gets a partner:
 
 ## Features
 
-- **Local co-op campaign**: Claw on the keyboard, Scarlet on a gamepad,
+- **Controller-only play**: navigate menus with either gamepad. Press A to
+  claim a hero in solo or local co-op, or Enter to use the keyboard.
+- **Local co-op campaign**: two gamepads or a keyboard and a gamepad,
   levels 1-11 with shared lives, ammo and treasure.
 - **Co-op camera** in the style of modern 2D Mario games: a shared view, and
   a player who falls behind floats back in a bubble.

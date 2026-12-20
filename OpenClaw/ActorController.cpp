@@ -1,4 +1,5 @@
 #include "ActorController.h"
+#include "Engine/Util/Gamepad.h"
 #include "Engine/Scene/SceneNodes.h"
 #include "Engine/Events/EventMgr.h"
 #include "Engine/Events/Events.h"
@@ -63,7 +64,21 @@ void ActorController::OnUpdate(uint32 msDiff)
     // We need two conditions because I want behaviour such as when both right and left
     // buttons are pressed, I dont want actor to move, e.g. to have the move effect nullyfied
 
-    if (g_pApp->GetControlOptions()->useAlternateControls)
+    if (Gamepad::LeaderUsesPad())
+    {
+        const auto pad = Gamepad::Leader();
+        moveX = pad.moveX * m_Speed * (float)msDiff;
+        climbY = pad.moveY * 5.0f; // Same climb impulse as the keyboard.
+        if (pad.bJump) moveY -= m_Speed * (float)msDiff;
+        if (pad.bNextWeaponPressed) HandleAction(ActionType_Change_Ammo_Type);
+        if (pad.bAttackPressed) HandleAction(ActionType_Attack);
+        if (pad.bStabPressed) HandleAction(ActionType_Fire);
+        if (m_PadFiring && !pad.bStab)
+            IEventMgr::Get()->VTriggerEvent(IEventDataPtr(new EventData_Actor_Fire_Ended(
+                m_pControlledObject->VGetProperties()->GetActorId())));
+        m_PadFiring = pad.bStab;
+    }
+    else if (g_pApp->GetControlOptions()->useAlternateControls)
     {
         if (m_InputKeys[SDLK_d])
         {
@@ -132,6 +147,7 @@ void ActorController::OnUpdate(uint32 msDiff)
 
 bool ActorController::VOnKeyDown(SDL_Keycode key)
 {
+    if (Gamepad::LeaderUsesPad()) return false; // Keyboard may belong to P2.
     if (g_pApp->GetControlOptions()->useAlternateControls)
     {
         if (key == SDLK_e)
@@ -176,6 +192,7 @@ bool ActorController::VOnKeyDown(SDL_Keycode key)
 
 bool ActorController::VOnKeyUp(SDL_Keycode key)
 {
+    if (Gamepad::LeaderUsesPad()) return false; // Keyboard may belong to P2.
     if (g_pApp->GetControlOptions()->useAlternateControls)
     {
 
