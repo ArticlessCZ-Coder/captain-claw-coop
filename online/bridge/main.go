@@ -82,6 +82,24 @@ func localBuild() string {
 	return "dev"
 }
 
+// Summarise candidate kinds for the game log. Counts only: addresses and
+// ports stay out of log.txt, which players are asked to share.
+func candidateKinds(sdp string) string {
+	counts := map[string]int{}
+	for _, line := range strings.Split(sdp, "\n") {
+		if !strings.HasPrefix(line, "a=candidate:") {
+			continue
+		}
+		fields := strings.Fields(line)
+		for i := 0; i+1 < len(fields); i++ {
+			if fields[i] == "typ" {
+				counts[fields[i+1]]++
+			}
+		}
+	}
+	return fmt.Sprintf("host %d, srflx %d, relay %d", counts["host"], counts["srflx"], counts["relay"])
+}
+
 func mark(sdp, build string) string { return sdp + buildMarker + build + "\r\n" }
 func compatible(sdp *string, local string) bool {
 	before, other, found := strings.Cut(*sdp, buildMarker)
@@ -115,6 +133,7 @@ func signal(ctx context.Context, pc *rtc.PeerConnection, r room, host bool, buil
 		if pc.SetRemoteDescription(rtc.SessionDescription{Type: rtc.SDPTypeOffer, SDP: offer.SDP}) != nil {
 			return errors.New("VERSION")
 		}
+		status("INFO host candidates: " + candidateKinds(offer.SDP))
 		desc, err = pc.CreateAnswer(nil)
 	}
 	if err != nil {
@@ -127,12 +146,17 @@ func signal(ctx context.Context, pc *rtc.PeerConnection, r room, host bool, buil
 	select {
 	case <-done:
 	case <-time.After(18 * time.Second):
+		status("INFO candidate gathering timed out")
 		return errors.New("TIMEOUT")
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+	status("INFO own candidates: " + candidateKinds(pc.LocalDescription().SDP))
 	if !host {
 		_, err = r.post(ctx, "answer", mark(pc.LocalDescription().SDP, build))
+		if err == nil {
+			status("INFO answer sent")
+		}
 		return err
 	}
 	if _, err = r.post(ctx, "create", mark(pc.LocalDescription().SDP, build)); err != nil {
@@ -161,6 +185,7 @@ func signal(ctx context.Context, pc *rtc.PeerConnection, r room, host bool, buil
 			if pc.SetRemoteDescription(rtc.SessionDescription{Type: rtc.SDPTypeAnswer, SDP: answer.SDP}) != nil {
 				return errors.New("VERSION")
 			}
+			status("INFO guest candidates: " + candidateKinds(answer.SDP))
 			return nil
 		}
 	}
@@ -202,6 +227,17 @@ func link(ctx context.Context, endpoint, command, build string, status func(stri
 			return e
 		}
 		config.ICEServers = ice.Servers
+		stun, turn := 0, 0
+		for _, s := range ice.Servers {
+			for _, u := range s.URLs {
+				if strings.HasPrefix(u, "turn") {
+					turn++
+				} else {
+					stun++
+				}
+			}
+		}
+		status(fmt.Sprintf("INFO ICE servers: %d STUN, %d TURN", stun, turn))
 	}
 	udp, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
@@ -226,11 +262,25 @@ func link(ctx context.Context, endpoint, command, build string, status func(stri
 		default:
 		}
 	}
+	pc.OnICEConnectionStateChange(func(state rtc.ICEConnectionState) {
+		status("INFO ICE " + state.String())
+	})
 	pc.OnConnectionStateChange(func(state rtc.PeerConnectionState) {
+		status("INFO peer " + state.String())
+		if state == rtc.PeerConnectionStateConnected {
+			// Candidate kinds of the chosen route tell a LAN, a direct
+			// internet path and a relay apart without exposing addresses.
+			if sctp := pc.SCTP(); sctp != nil {
+				if pair, e := sctp.Transport().ICETransport().GetSelectedCandidatePair(); e == nil && pair != nil {
+					status("INFO route " + pair.Local.Typ.String() + " -> " + pair.Remote.Typ.String() + " over " + pair.Local.Protocol.String())
+				}
+			}
+		}
 		if state == rtc.PeerConnectionStateFailed {
 			fail()
 		}
 	})
+	var firstIn, firstOut sync.Once
 	var mu sync.Mutex
 	var once sync.Once
 	bind := func(dc *rtc.DataChannel) {
@@ -240,7 +290,10 @@ func link(ctx context.Context, endpoint, command, build string, status func(stri
 		}
 		once.Do(func() {
 			dc.OnOpen(func() { ready <- dc })
-			dc.OnClose(fail)
+			dc.OnClose(func() {
+				status("INFO data channel closed")
+				fail()
+			})
 			dc.OnMessage(func(m rtc.DataChannelMessage) {
 				if m.IsString || len(m.Data) < 16 || len(m.Data) > 1200 || len(m.Data)%4 != 0 {
 					return
@@ -248,6 +301,7 @@ func link(ctx context.Context, endpoint, command, build string, status func(stri
 				mu.Lock()
 				port := gamePort
 				mu.Unlock()
+				firstIn.Do(func() { status("INFO first packet from the partner") })
 				if port != 0 {
 					udp.WriteToUDP(m.Data, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: port})
 				}
@@ -276,6 +330,7 @@ func link(ctx context.Context, endpoint, command, build string, status func(stri
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-time.After(30 * time.Second):
+		status("INFO no data channel after 30 s, ICE " + pc.ICEConnectionState().String())
 		return errors.New("TIMEOUT")
 	}
 	status(fmt.Sprintf("READY %d", udp.LocalAddr().(*net.UDPAddr).Port))
@@ -292,11 +347,13 @@ func link(ctx context.Context, endpoint, command, build string, status func(stri
 			mu.Lock()
 			if gamePort == 0 && n == 16 && buf[11] == 7 {
 				gamePort = src.Port
+				status("INFO game attached to the link")
 			}
 			local := src.Port == gamePort
 			mu.Unlock()
 			// Discard stale frames rather than buffering seconds of input on congestion.
 			if local && dc.BufferedAmount() < 65536 {
+				firstOut.Do(func() { status("INFO first packet to the partner") })
 				if dc.Send(buf[:n]) != nil {
 					fail()
 					return
@@ -326,7 +383,14 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go func() { input.Scan(); cancel() }()
-	if e = link(ctx, strings.TrimSpace(string(endpoint)), cmd, localBuild(), func(s string) { fmt.Println(s) }); e != nil && ctx.Err() == nil {
-		fmt.Println("ERROR", e)
+	// Pion reports state changes from its own goroutines; one line per write.
+	var out sync.Mutex
+	say := func(s string) {
+		out.Lock()
+		fmt.Println(s)
+		out.Unlock()
+	}
+	if e = link(ctx, strings.TrimSpace(string(endpoint)), cmd, localBuild(), say); e != nil && ctx.Err() == nil {
+		say("ERROR " + e.Error())
 	}
 }

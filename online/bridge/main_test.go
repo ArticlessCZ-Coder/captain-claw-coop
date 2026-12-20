@@ -31,7 +31,12 @@ func TestBridge(t *testing.T) {
 	start := func(command, build string) chan string {
 		lines := make(chan string, 4)
 		go func() {
-			err := link(ctx, endpoint, command, build, func(s string) { lines <- s })
+			// Diagnostics go to the game log; the protocol lines are what we check.
+			err := link(ctx, endpoint, command, build, func(s string) {
+				if !strings.HasPrefix(s, "INFO ") {
+					lines <- s
+				}
+			})
 			if err != nil {
 				lines <- err.Error()
 			}
@@ -85,4 +90,18 @@ func TestBridge(t *testing.T) {
 		}
 	}
 	t.Fatal("no round trip")
+}
+
+func TestCandidateKindsHidesAddresses(t *testing.T) {
+	sdp := "v=0\r\n" +
+		"a=candidate:1 1 udp 2130706431 192.168.1.5 50000 typ host\r\n" +
+		"a=candidate:2 1 udp 1694498815 203.0.113.7 40000 typ srflx raddr 0.0.0.0 rport 0\r\n" +
+		"a=candidate:3 1 udp 2130706431 10.0.0.2 50001 typ host\r\n"
+	got := candidateKinds(sdp)
+	if got != "host 2, srflx 1, relay 0" {
+		t.Fatal(got)
+	}
+	if strings.Contains(got, "192.168") || strings.Contains(got, "203.0") {
+		t.Fatal("address leaked")
+	}
 }

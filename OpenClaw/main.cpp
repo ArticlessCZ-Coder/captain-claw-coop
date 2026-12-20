@@ -59,6 +59,10 @@ static void WindowsLogOutput(void*, int, SDL_LogPriority priority, const char* m
 int main(int argc, char* argv[])
 {
 #ifdef _WIN32
+    // Keep the previous run: players often restart before sending a log,
+    // which used to erase the failed online attempt we needed to see.
+    remove("log-previous.txt");
+    rename("log.txt", "log-previous.txt");
     g_pLogFile = fopen("log.txt", "w");
     SDL_LogSetOutputFunction(WindowsLogOutput, NULL);
     CrashHandler_Install();

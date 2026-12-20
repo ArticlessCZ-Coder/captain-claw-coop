@@ -42,6 +42,7 @@ online/.wrangler/
 Build_Release/Release/
 Build_Release/openclaw-coop.exe
 Build_Release/log.txt
+Build_Release/log-previous.txt
 Build_Release/openclaw-coop.pdb
 Build_Release/COOP-SAVES.XML
 

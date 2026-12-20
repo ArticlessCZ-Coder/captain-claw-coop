@@ -247,7 +247,34 @@ two marked releases differ, both players are asked to run Update.exe.
 A development checkout or older companion without a marker may still join.
 This check is for compatibility, not authentication.
 
+### Reading a failed connection in log.txt
+
+Since 2026-12-20 every step of a room is logged with `[ONLINE]`, and the
+game keeps the previous run as `log-previous.txt`, so a player who restarts
+before sending the log does not erase the attempt. Ask both players for both
+files. Nothing logged contains the room code or an IP address:
+`claw-link.exe` reports counts and kinds of candidates only.
+
+| Line | Meaning |
+|---|---|
+| `Link started as host/guest, build ...` | The companion runs; the build is `dev` for a checkout. |
+| `Link: ICE servers: N STUN, M TURN` | What the Worker offered. `0 TURN` means no relay. |
+| `Link: own/host/guest candidates: host N, srflx N, relay N` | `srflx 0` on one side means its public address could not be learned (STUN blocked). |
+| `Link: ICE checking` → `connected` / `failed` | Whether a direct route between the two networks was found. |
+| `Link: route A -> B over udp` | The route in use: `host` = same LAN, `srflx`/`prflx` = across the internet, `relay` = TURN. |
+| `Link: first packet to/from the partner` | Game traffic really crosses the channel in that direction. |
+| `Link: data channel closed`, `Link: ERROR ...` | The link ended; the next line gives the message the player saw. |
+| `Room created`, `Host chose level N`, `Host level running` | Room and game progress. |
+| `Failed: <message>` | The message on screen. |
+
+`Failed: Connection timed out` on the host while playing means no packet
+from the guest for 20 s. Compare with the guest's log: if it has no
+`first packet to the partner`, its game never attached; if it does, the
+packets were lost on the route.
+
 ## Changelog
+
+- **2026-12-20 · Claude · diagnostics** — An online attempt between two networks ended with "Connection timed out" on the host, and neither log held the attempt. The game and claw-link.exe now log every step of a room without codes or addresses (table above), and log.txt of the previous run is kept as log-previous.txt. Tested: go test, test-viewer.ps1 -PublicRooms (route host -> host on one PC), online/games.mjs, test-coop.ps1 levels 1–11, test-online.ps1. Not yet seen on two networks.
 
 - **2026-12-20 · Claude · release** — Published v2026.12.20.006 as a GitHub prerelease with the owner's approval, targeting `418f8c6`: Scarlet's agile build and throwing knives, the gold ammo plate. The asset digest matches Codex's verified ZIP. Update.exe from .004 is not tested yet.
 

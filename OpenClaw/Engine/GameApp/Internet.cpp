@@ -104,6 +104,7 @@ namespace
 
     void Fail(const std::string& reason)
     {
+        LOG("[ONLINE] Failed: " + reason);
         Online::EndRoom();
         phase = Phase::Failed;
         message = reason;
@@ -117,6 +118,7 @@ namespace
         if (hosting && !Online::StartHost()) return Fail("Cannot start game connection");
         const auto cmd = hosting ? "host " + std::to_string(Online::LocalPort()) : "join " + code;
         if (!link.Start(cmd+"\n")) return Fail("Missing or unavailable claw-link.exe");
+        LOG(std::string("[ONLINE] Link started as ") + (hosting ? "host" : "guest") + ", build " + BuildName());
         phase = Phase::Connecting;
         message = "Connecting...";
     }
@@ -286,8 +288,11 @@ namespace Online
         }
         else missingSince=0;
         const auto line = link.Next();
+        // Companion diagnostics never contain the room code or addresses.
+        if (line.find("INFO ")==0) LOG("[ONLINE] Link: " + line.substr(5));
         if (line.find("ERROR ")==0)
         {
+            LOG("[ONLINE] Link: " + line);
             if (phase==Phase::Playing)
                 IEventMgr::Get()->VQueueEvent(IEventDataPtr(new EventData_Enter_Menu()));
             if (phase==Phase::Selecting)
@@ -304,6 +309,7 @@ namespace Online
             code=line.substr(5);
             message="Waiting for Scarlet...";
             phase=Phase::Waiting;
+            LOG("[ONLINE] Room created, waiting for the guest");
         }
         if (line.find("READY ")==0)
         {
@@ -324,7 +330,11 @@ namespace Online
             }
             LOG("[ONLINE] WebRTC connected");
         }
-        if (phase==Phase::Selecting && state==GameState_IngameRunning) phase=Phase::Playing;
+        if (phase==Phase::Selecting && state==GameState_IngameRunning)
+        {
+            phase=Phase::Playing;
+            LOG("[ONLINE] Host level running");
+        }
         if (phase==Phase::Watching)
         {
             TickViewer();
@@ -333,6 +343,7 @@ namespace Online
             {
                 logic->SelectCampaign(true);
                 phase=Phase::Playing;
+                LOG("[ONLINE] Host chose level " + std::to_string(level));
                 IEventMgr::Get()->VQueueEvent(IEventDataPtr(new EventData_Menu_LoadGame(level,true,0)));
             }
         }

@@ -14,9 +14,16 @@ function Start-Companion($Command) {
     return $child
 }
 function Read-Response($Child, $Pattern) {
-    $line=$Child.StandardOutput.ReadLineAsync()
-    if (!$line.Wait(45000) -or $line.Result -notmatch $Pattern) {throw 'WebRTC pairing failed'}
-    return $Matches[1]
+    # INFO lines are diagnostics for log.txt; skip them, print them for the record.
+    $deadline=[DateTime]::Now.AddSeconds(45)
+    while ($true) {
+        $left=[int]($deadline-[DateTime]::Now).TotalMilliseconds
+        $line=$Child.StandardOutput.ReadLineAsync()
+        if ($left -le 0 -or !$line.Wait($left)) {throw 'WebRTC pairing failed'}
+        if ($line.Result -like 'INFO *') {Write-Host "  link: $($line.Result.Substring(5))"; continue}
+        if ($line.Result -notmatch $Pattern) {throw 'WebRTC pairing failed'}
+        return $Matches[1]
+    }
 }
 $ErrorActionPreference = 'Stop'
 $src = Join-Path $PSScriptRoot 'Build_Release'
