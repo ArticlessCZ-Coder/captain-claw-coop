@@ -43,6 +43,9 @@ public:
     int32 GetCurrentHealth() { return m_CurrentHealth; }
     bool HasMaxHealth() { return m_CurrentHealth >= m_MaxHealth; }
     void SetMaxHealth() { SetCurrentHealth(m_MaxHealth); }
+    // Changes the ceiling itself (Scarlet has less than the XML's 100) and
+    // clamps the current health to it.
+    void SetMaxHealthLimit(int32 maxHealth) { m_MaxHealth = maxHealth; if (m_CurrentHealth > m_MaxHealth) m_CurrentHealth = m_MaxHealth; }
 
     bool IsInvulnerable() { return m_bInvulnerable; }
     void SetInvulnerable(bool invulnerable) { m_bInvulnerable = invulnerable; }

@@ -61,6 +61,10 @@ public:
 
     void SetMaxJumpHeight(int maxJumpHeight) { m_MaxJumpHeight = maxJumpHeight; }
     int GetMaxJumpHeight() { return m_MaxJumpHeight; }
+    // Per-hero movement: PhysicsComponent multiplies the shared RunSpeed and
+    // jump height by these. Claw keeps 1.0 (SCARLET_MECHANICS.md).
+    virtual double RunSpeedScale() const { return 1.0; }
+    virtual double JumpHeightScale() const { return 1.0; }
 
     void SetLookingUpTime(int32 msTime) { m_LookingUpTime = msTime; }
     void AddLookingUpTime(int32 msTime) { m_LookingUpTime += msTime; }

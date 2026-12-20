@@ -29,6 +29,13 @@ namespace
     // ActorController), so neither fighter outruns the other.
     const float MOVE_SPEED = 0.36f;
 
+    // Scarlet: agile but fragile (SCARLET_MECHANICS.md). She outruns and
+    // outjumps Claw by 15 % (RunSpeed 4.5 -> 5.2 m/s, jump 155 -> 178 px)
+    // and takes three quarters of his punishment before going down.
+    const double SCARLET_RUN_SCALE = 1.15;
+    const double SCARLET_JUMP_SCALE = 1.15;
+    const int SCARLET_MAX_HEALTH = 75;
+
     // Le Rauxe's sword, as the boss swings it in LEVEL2_LARAUX.XML: a 130 px
     // reach and 10 damage. The stab trades speed for force.
     const int STRIKE_DAMAGE = 10;
@@ -237,6 +244,15 @@ void RauxControllableComponent::VPostInit()
         }
         UpdateScarlet(0);
         if (!m_ScarletFrames.empty()) ScarletVoice::SetSpeaker(m_pOwner->GetGUID());
+        if (!m_ScarletFrames.empty())
+        {
+            // Saves restore her health later through SetCurrentHealth, which
+            // clamps to this ceiling, so older saves with 100 still fit.
+            m_pHealthComponent->SetMaxHealthLimit(SCARLET_MAX_HEALTH);
+            m_pHealthComponent->SetMaxHealth();
+            LOG("[SCARLET] Agile build: max health " + ToStr(SCARLET_MAX_HEALTH) +
+                ", run x" + ToStr(SCARLET_RUN_SCALE) + ", jump x" + ToStr(SCARLET_JUMP_SCALE));
+        }
     }
 
     // He starts on the right of the arena, so facing Claw means facing left.
@@ -1088,6 +1104,16 @@ void RauxControllableComponent::VOnRun()
 
     m_pAnimationComponent->SetAnimation("fastadvance");
     m_State = RauxState_Walking;
+}
+
+double RauxControllableComponent::RunSpeedScale() const
+{
+    return m_ScarletFrames.empty() ? 1.0 : SCARLET_RUN_SCALE;
+}
+
+double RauxControllableComponent::JumpHeightScale() const
+{
+    return m_ScarletFrames.empty() ? 1.0 : SCARLET_JUMP_SCALE;
 }
 
 bool RauxControllableComponent::CanMove()

@@ -74,6 +74,9 @@ public:
     virtual bool VIsAttachedToRope() override { return m_OnRope; }
 
     virtual bool CanMove() override;
+    // Scarlet is quicker and jumps higher than Claw; Le Rauxe keeps his pace.
+    double RunSpeedScale() const override;
+    double JumpHeightScale() const override;
     virtual bool IsActorFrozen() override { return false; }
     virtual bool IsDucking() override { return m_Ducked; }
     virtual bool IsDying() override { return m_State == RauxState_Dying; }

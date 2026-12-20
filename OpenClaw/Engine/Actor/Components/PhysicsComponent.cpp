@@ -336,7 +336,7 @@ void PhysicsComponent::VUpdate(uint32 msDiff)
 
     if (!m_IsJumping)
     {
-        m_MaxJumpHeight = m_pControllableComponent->GetMaxJumpHeight();
+        m_MaxJumpHeight = (int32)(m_pControllableComponent->GetMaxJumpHeight() * m_pControllableComponent->JumpHeightScale());
     }
 
     if (m_bIsForcedUp)
@@ -658,6 +658,7 @@ set_velocity:
                     runSpeed = g_pApp->GetGlobalOptions()->powerupRunSpeed;
                 }
             }
+            runSpeed *= m_pControllableComponent->RunSpeedScale();
             SetVelocity(Point(m_CurrentSpeed.x < 0 ? -1.0 * runSpeed : runSpeed, velocity.y));
         }
         else
