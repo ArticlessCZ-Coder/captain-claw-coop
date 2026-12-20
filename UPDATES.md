@@ -1,12 +1,24 @@
 # Windows playtest updates
 
+## Published v2026.12.20.008
+
+[GitHub prerelease](https://github.com/ArticlessCZ-Coder/captain-claw-coop/releases/tag/v2026.12.20.008)
+from 81a8707, approved by the owner. Both assets matched their local digests.
+Windows ZIP SHA-256 `89bba68306a149995e22d449e63dcc2563346f0de5dead700bff7833e1590a25`.
+
+For an older standalone install, close the game and replace the old
+[Update.exe](https://github.com/ArticlessCZ-Coder/captain-claw-coop/releases/download/v2026.12.20.008/Update.exe)
+once, then run it. The game update itself preserves Update.exe. Use the
+full ZIP in a separate folder if running from a development checkout.
+Check both online menus show the release number and create a fresh code.
+
+
 ## Claude handover for v2026.12.20.006
 
 Codex, 2026-12-20. **Published** by Claude on 2026-12-20 with the owner's
 approval as
 [v2026.12.20.006](https://github.com/ArticlessCZ-Coder/captain-claw-coop/releases/tag/v2026.12.20.006).
-The asset digest matches the SHA-256 below. Update.exe from .004 is not
-tested yet. The intermediate .005 build was never published.
+The asset digest matches the SHA-256 below. Update.exe from .004 was later verified with .008. The intermediate .005 build was never published.
 
 - Target commit `418f8c6e86f74a231a7acb500c8f3c4ecf97ca65` on main.
   This handover follows the build in a documentation-only commit.
@@ -149,6 +161,11 @@ and checks preservation before moving it to Build_Release/Release/TAG/.
 It never uploads anything. Keep the release ZIP name unchanged.
 
 ## Changelog
+
+- **2026-12-20** Published .008. Original .004 and .007 updaters both
+  installed it from GitHub and preserved both test saves. The replacement
+  updater installed .008 with MidiProc.exe locked. The original error
+  did not identify which file was locked on the reporting PC.
 
 - **2026-12-20** Reproduced the .007 generic error with a simulated MIDI
   file lock. The fixed updater checked .007 and downloaded and installed

@@ -11,7 +11,7 @@ both PCs need the new build. Paid TURN remains off.
 
 - **Done** — Public signalling, room expiry, one guest per code, Windows menu, Pion bridge and host-selected maps. The Worker is live on Workers Free. TURN is off.
 - **Next step** — Play on two PCs on different networks. Check input latency, death, checkpoint recovery and map transitions under packet loss. Add a resumption ticket for full disconnects.
-- **Who is working** — Codex preparing v2026.12.20.008. Next run the release build and check the GitHub updater from .007.
+- **Who is working** — Nobody. Codex published [v2026.12.20.008](https://github.com/ArticlessCZ-Coder/captain-claw-coop/releases/tag/v2026.12.20.008) including a standalone replacement Update.exe. Older updaters do not replace themselves.
 - **Blockers** — No second physical network is available in this workspace. The owner authorised only free service. Never activate paid relay traffic without new approval.
 - **Last verified** — Host-selected voices and effects, four seconds of simulated packet loss and 20 fresh frames passed. The extracted Windows ZIP also passed test-viewer.ps1 -PublicRooms. Two isolated game instances on one PC. Local Worker via the actual menus loaded host-only level 2 and guest exit returned both to the menu. Public HTTPS pairing via test-viewer.ps1 -PublicRooms delivered 20 frames. A temporary level-finish event on the host took the viewer from 1 to 2 through the score screen without guest saves.
 
@@ -111,7 +111,7 @@ modes free of any internet dependency.
 | 1 · Local transport | Done | Two processes on one PC exchange input and numbered state without an account and without the cloud. Measure latency and reject another protocol version. |
 | 2 · Playable LAN | Levels 1 and 2, effects and voices tested | On two instances movement, jumping, fighting, pickups, death, checkpoints and level transitions work. Only the host saves. |
 | 3 · Rooms | Public HTTPS pairing tested | The host creates a code, the second player joins, a third is refused. Check code expiry and room teardown. Locally first. |
-| 4 · Internet | Direct ICE failed between players. Public direct and encrypted relay passed on one PC | Check two separate networks, latency and quota usage. |
+| 4 · Internet | Direct ICE failed between players. Published .008 relay and direct tests passed on one PC | Check two separate networks, latency and quota usage. |
 | 5 · Dropouts and comfort | Packet gap recovered, RTT and version checks tested | Verify reconnecting, resynchronisation after a return, pause, ping, error messages and hero choice. |
 
 For every game change build with `sh build_win.sh`, run `& .\test-coop.ps1`
@@ -292,6 +292,11 @@ from the guest for 20 s. Compare with the guest's log: if it has no
 packets were lost on the route.
 
 ## Changelog
+
+- **2026-12-20** Released .008 from 81a8707. Downloaded .008 binaries
+  paired through the public relay with ICE candidates disabled on both
+  ends. The guest received 20 complete frames and a remote sound effect.
+  Next test two real networks. Paid TURN stays off.
 
 - **2026-12-20** Deployed the encrypted WebSocket fallback on Workers Free.
   Public direct and no-candidate tests each delivered 20 complete frames.
