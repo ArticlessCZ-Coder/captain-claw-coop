@@ -22,4 +22,6 @@ target_sources(openclaw
     ${CMAKE_CURRENT_SOURCE_DIR}/GameSaves.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/MainLoop.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ScarletVoice.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/DebugProbe.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/DebugProbe.cpp
 )

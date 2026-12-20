@@ -50,3 +50,6 @@ Build_Release/*preview*.png
 Build_Release/scarlet.png
 Build_Release/scarlet-combat.png
 Build_Release/scarlet-animations.html
+Build_Release/debug-request.txt
+Build_Release/debug-reply.txt
+Build_Release/debug-reply.txt.tmp

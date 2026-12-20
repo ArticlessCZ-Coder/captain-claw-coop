@@ -94,7 +94,45 @@ elevators, conveyor belts and the actual level layouts were checked only by
 running across each level. The owner's own playtesting decides whether the
 sticking is gone.
 
+## Live debugging
+
+`OpenClaw/Engine/GameApp/DebugProbe.cpp` lets anyone, including an agent,
+look into the running game without a debugger. It works through files in
+the game folder (`Build_Release/` in development):
+
+1. Write one or more commands, one per line, to `debug-request.txt`.
+2. Within about half a second the game runs them, writes the answers to
+   `debug-reply.txt` (first line: frame and game time) and deletes the
+   request. It answers only while a level is running.
+
+| Command | Answer |
+|---|---|
+| `state` | Each player: position (px), velocity (m/s), run intent, ground, jump, fall and climb flags, animation, and every touching contact |
+| `seam on`, `seam off` | Turns SeamFilter on or off, for A/B tests at the same spot |
+| `cmd <text>` | Runs an in-game console command; its output appears in the console |
+
+A contact line reads, for example:
+`sole -> fixtureType 1 static box(639,4790)-(704,4800) normal(0,1) enabled lip -1.3px`.
+The fixture of the player (`sole`, `torso`, `head`, `sensor`), the other
+fixture's type (`FixtureType` in `Interfaces.h`, 1 = solid) and box in
+pixels, the normal pointing away from the player, whether the contact is
+enabled, and for the sole the lip and `ignored-by-seam-filter` when the
+filter turned it off. Standing on flat ground the lip is about −1.3 px:
+Box2D keeps polygons apart by their skins.
+
+**Stuck detector:** when a player asks to run, stands on ground and has not
+moved more than 0.3 px a frame for 500 ms, `log.txt` gets
+`[PHYS] Stuck: …` with the same description, once per episode, and
+`[PHYS] Moving again` afterwards. It also fires when running into a real
+wall; the contacts show which it was.
+
+The request and reply files are in `.gitignore`. A normal game only checks
+for the request file twice a second.
+
 ## Changelog
+
+- **2026-12-20:** Added the live debugging probe and the stuck detector,
+  after a playtest where Scarlet kept running on the spot on level 1.
 
 - **2026-12-20:** Created. Measured the cause of the invisible obstacle
   (lips of 9–17 px the old round foot climbed) and added SeamFilter with

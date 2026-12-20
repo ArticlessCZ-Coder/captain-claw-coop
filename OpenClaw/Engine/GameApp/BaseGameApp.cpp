@@ -29,6 +29,7 @@
 #include "../Resource/Loaders/PngLoader.h"
 
 #include "BaseGameApp.h"
+#include "DebugProbe.h"
 
 #include <cctype>
 
@@ -472,6 +473,8 @@ void BaseGameApp::StepLoop() {
 #ifdef _WIN32
                 Online::Publish();
 #endif
+                // Live debugging through debug-request.txt (DebugProbe.h).
+                DebugProbe::Update(elapsedTime);
             }
 
             // Render game

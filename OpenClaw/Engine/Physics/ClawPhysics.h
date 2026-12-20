@@ -11,6 +11,7 @@ typedef std::map<b2Body*, uint32> Box2DBodyToActorIDMap;
 typedef std::vector<std::pair<uint32, b2Body*>> ActorIdAndBodyList;
 
 class PhysicsContactListener;
+class SeamFilter;
 class PhysicsDebugDrawer;
 class ClawPhysics : public IGamePhysics
 {
@@ -73,6 +74,11 @@ public:
     virtual RaycastResult VRayCast(const Point& fromPoint, const Point& toPoint, uint32 filterMask) override;
 
     virtual void VScaleActor(uint32_t actorId, double scale) override;
+
+    // Debugging aids for DebugProbe (PHYSICS.md, "Live debugging"): every
+    // touching contact of the actor's body as text, and the seam filter.
+    std::string DescribeContacts(uint32 actorId);
+    SeamFilter& GetSeamFilter();
 
 private:
     b2Body* FindBox2DBody(uint32 actorId);

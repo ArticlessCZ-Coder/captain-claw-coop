@@ -682,6 +682,85 @@ void ClawPhysics::VAddDynamicActor(WeakActorPtr pActor)
 }
 
 //-----------------------------------------------------------------------------
+// ClawPhysics::DescribeContacts
+//
+//    One line per touching contact of the actor's body, for DebugProbe: which
+//    of its fixtures touches what, the normal pointing away from that fixture,
+//    the other fixture's box in pixels, whether the contact is enabled and, for
+//    the sole, the lip and the seam filter's decision.
+//
+SeamFilter& ClawPhysics::GetSeamFilter()
+{
+    return m_pPhysicsContactListener->GetSeamFilter();
+}
+
+std::string ClawPhysics::DescribeContacts(uint32 actorId)
+{
+    b2Body* pBody = FindBox2DBody(actorId);
+    if (!pBody)
+    {
+        return "  no body\n";
+    }
+
+    // Name the fixtures the way VAddDynamicActor creates them.
+    b2Fixture* pLowest = GetLowermostFixture(pBody, true);
+    std::string out;
+    int count = 0;
+    for (b2ContactEdge* pEdge = pBody->GetContactList(); pEdge; pEdge = pEdge->next)
+    {
+        b2Contact* pContact = pEdge->contact;
+        if (!pContact->IsTouching())
+        {
+            continue;
+        }
+        bool bMineIsA = pContact->GetFixtureA()->GetBody() == pBody;
+        b2Fixture* pMine = bMineIsA ? pContact->GetFixtureA() : pContact->GetFixtureB();
+        b2Fixture* pOther = bMineIsA ? pContact->GetFixtureB() : pContact->GetFixtureA();
+
+        std::string mine = pMine->IsSensor() ? "sensor" :
+            pMine == pLowest ? "sole" :
+            pMine->GetShape()->GetType() == b2Shape::e_circle ? "head" : "torso";
+        if (mine == "sensor" && pOther->IsSensor())
+        {
+            continue; // trigger areas; not what blocks movement
+        }
+
+        b2WorldManifold manifold;
+        pContact->GetWorldManifold(&manifold);
+        b2Vec2 normal = bMineIsA ? manifold.normal : -manifold.normal;
+        b2AABB box = pOther->GetAABB(0);
+        b2Body* pOtherBody = pOther->GetBody();
+        const char* bodyType = pOtherBody->GetType() == b2_staticBody ? "static" :
+            pOtherBody->GetType() == b2_kinematicBody ? "kinematic" : "dynamic";
+
+        out += "  " + mine + " -> fixtureType " + ToStr((int)(intptr_t)pOther->GetUserData()) +
+            " " + bodyType + (pOther->IsSensor() ? " sensor" : "") +
+            " box(" + ToStr((int)MetersToPixels(box.lowerBound.x)) + "," + ToStr((int)MetersToPixels(box.lowerBound.y)) +
+            ")-(" + ToStr((int)MetersToPixels(box.upperBound.x)) + "," + ToStr((int)MetersToPixels(box.upperBound.y)) + ")" +
+            // Sensor contacts have no manifold, so no normal.
+            (pContact->GetManifold()->pointCount > 0 ?
+                " normal(" + ToStr(normal.x) + "," + ToStr(normal.y) + ")" : std::string(" no-normal")) +
+            (pContact->IsEnabled() ? " enabled" : " DISABLED");
+        float lip;
+        if (GetSeamFilter().GetLip(pContact, lip))
+        {
+            out += " lip " + ToStr(MetersToPixels(lip)) + "px";
+            if (GetSeamFilter().IsIgnored(pContact))
+            {
+                out += " ignored-by-seam-filter";
+            }
+        }
+        out += "\n";
+        count++;
+    }
+    if (count == 0)
+    {
+        out = "  no touching contacts\n";
+    }
+    return out;
+}
+
+//-----------------------------------------------------------------------------
 // ClawPhysics::VAddKinematicBody
 //
 //    Adds kinematic body to world.

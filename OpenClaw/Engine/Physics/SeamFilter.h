@@ -58,12 +58,30 @@ public:
     SeamFilter(uint16 playerCategory, float pixelsPerMeter)
         : m_PlayerCategory(playerCategory),
           m_MaxStep(SEAM_MAX_STEP_PX / pixelsPerMeter),
-          m_IgnoredCount(0) { }
+          m_IgnoredCount(0),
+          m_bActive(true) { }
+
+    // Off: every contact this filter turned off is turned back on at its
+    // next PreSolve and nothing new is filtered. For A/B tests while the game
+    // runs (DebugProbe, PHYSICS.md).
+    void SetActive(bool bActive) { m_bActive = bActive; }
+    bool IsActive() const { return m_bActive; }
+    bool IsIgnored(b2Contact* pContact) const { return m_Ignored.count(pContact) > 0; }
+    // The lip a sole-vs-geometry contact would step over, in meters, or
+    // false when the contact is not one. Positive = the other top is higher.
+    bool GetLip(b2Contact* pContact, float& outLip) const
+    {
+        b2Fixture* pSole; b2Fixture* pOther; float sign;
+        if (!SplitContact(pContact, pSole, pOther, sign))
+            return false;
+        outLip = Lip(pSole, pOther);
+        return true;
+    }
 
     // Call from b2ContactListener::PreSolve.
     void PreSolve(b2Contact* pContact)
     {
-        bool bSeam = IsSeamContact(pContact);
+        bool bSeam = m_bActive && IsSeamContact(pContact);
         bool bIgnoredByUs = m_Ignored.count(pContact) > 0;
         if (bSeam && pContact->IsEnabled())
         {
@@ -101,29 +119,42 @@ private:
         return pLowest;
     }
 
-    bool IsSeamContact(b2Contact* pContact) const
+    // Which fixture is the player's sole, and which the level geometry.
+    // normalSign turns the world normal (A to B) into "from the sole out".
+    bool SplitContact(b2Contact* pContact, b2Fixture*& pSole, b2Fixture*& pOther, float& normalSign) const
     {
         b2Fixture* pA = pContact->GetFixtureA();
         b2Fixture* pB = pContact->GetFixtureB();
         if (pA->IsSensor() || pB->IsSensor())
             return false;
-
-        // Which fixture is the player's sole, and which the level geometry.
-        b2Fixture* pSole = nullptr;
-        b2Fixture* pOther = nullptr;
-        float normalSign = 1.0f; // world normal points from A to B
         if (IsPlayerSole(pA) && pB->GetBody()->GetType() != b2_dynamicBody)
         {
-            pSole = pA; pOther = pB;
+            pSole = pA; pOther = pB; normalSign = 1.0f;
+            return true;
         }
-        else if (IsPlayerSole(pB) && pA->GetBody()->GetType() != b2_dynamicBody)
+        if (IsPlayerSole(pB) && pA->GetBody()->GetType() != b2_dynamicBody)
         {
             pSole = pB; pOther = pA; normalSign = -1.0f;
+            return true;
         }
-        else
-        {
+        return false;
+    }
+
+    static float Lip(b2Fixture* pSole, b2Fixture* pOther)
+    {
+        // AABBs include each shape's skin radius; take it off both.
+        float sole = pSole->GetAABB(0).upperBound.y - pSole->GetShape()->m_radius;
+        float top = pOther->GetAABB(0).lowerBound.y + pOther->GetShape()->m_radius;
+        return sole - top; // y grows downwards: positive = top above sole
+    }
+
+    bool IsSeamContact(b2Contact* pContact) const
+    {
+        b2Fixture* pSole = nullptr;
+        b2Fixture* pOther = nullptr;
+        float normalSign = 1.0f;
+        if (!SplitContact(pContact, pSole, pOther, normalSign))
             return false;
-        }
 
         if (std::fabs(pSole->GetBody()->GetLinearVelocity().y) > SEAM_MAX_VERTICAL_SPEED)
             return false;
@@ -134,10 +165,7 @@ private:
         if (std::fabs(normal.x) < SEAM_MIN_SIDE_NORMAL)
             return false;
 
-        // AABBs include each shape's skin radius; take it off both.
-        float sole = pSole->GetAABB(0).upperBound.y - pSole->GetShape()->m_radius;
-        float top = pOther->GetAABB(0).lowerBound.y + pOther->GetShape()->m_radius;
-        float lip = sole - top; // y grows downwards: positive = top above sole
+        float lip = Lip(pSole, pOther);
         return lip >= -m_MaxStep && lip <= m_MaxStep;
     }
 
@@ -152,6 +180,7 @@ private:
     uint16 m_PlayerCategory;
     float m_MaxStep;
     unsigned m_IgnoredCount;
+    bool m_bActive;
     std::unordered_set<b2Contact*> m_Ignored;
 };
 

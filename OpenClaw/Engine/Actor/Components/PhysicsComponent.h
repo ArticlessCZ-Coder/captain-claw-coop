@@ -51,6 +51,9 @@ public:
 
     // Takeoff direction before physics consumes the movement request.
     double RequestedHorizontalSpeed() const { return m_CurrentSpeed.x; }
+    // Run speed asked for in the last update, kept after m_CurrentSpeed is
+    // reset: DebugProbe compares it with real movement to spot a stuck player.
+    double LastRunIntent() const { return m_LastRunIntent; }
     void SetCurrentSpeed(Point speed) { m_CurrentSpeed = speed; }
     void SetConstantSpeed(Point speed) { m_ConstantSpeed = speed; }
     bool HasConstantSpeed() { return m_HasConstantSpeed; }
@@ -160,6 +163,7 @@ private:
     Point m_ConstantSpeed;
 
     Point m_CurrentSpeed;
+    double m_LastRunIntent = 0;
     Point m_ExternalSourceSpeed;
     Point m_ExternalConveyorBeltSpeed;
 

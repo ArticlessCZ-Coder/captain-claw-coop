@@ -645,6 +645,7 @@ set_velocity:
         }
         velocity = GetVelocity();
 
+        m_LastRunIntent = m_CurrentSpeed.x;
         if (fabs(m_CurrentSpeed.x) > DBL_EPSILON)
         {
             double runSpeed = g_pApp->GetGlobalOptions()->runSpeed;
