@@ -2,6 +2,10 @@
 
 ## Handover between Codex and Claude
 
+**Release handover, 2026-12-20** — Claude, see [UPDATES.md](UPDATES.md#claude-handover-for-v20261220006)
+for the local .006 candidate, target commit, verified ZIP, release notes and
+checks. Codex has not published it. No signalling or protocol change.
+
 **Updated 2026-12-20 · Claude · Windows online beta**
 
 - **Done** — Public signalling, room expiry, one guest per code, Windows menu, Pion bridge and host-selected maps. The Worker is live on Workers Free. TURN is off.
@@ -244,6 +248,8 @@ A development checkout or older companion without a marker may still join.
 This check is for compatibility, not authentication.
 
 ## Changelog
+
+- **2026-12-20** Linked the .006 release handover for solo and co-op knives.
 
 - **2026-12-20 · Claude · release** — Published v2026.12.20.004 as a GitHub prerelease with the owner's approval: step climbing (PHYSICS.md), the running-on-the-spot fix and the lit HOST/JOIN GAME labels. build_playtest.ps1 passed every test and TestRealPackage; the asset digest matches the ZIP.
 

@@ -1,5 +1,44 @@
 # Windows playtest updates
 
+## Claude handover for v2026.12.20.006
+
+Codex, 2026-12-20. Local release candidate only. The last documented
+GitHub prerelease is .004. Skip the intermediate .005 build.
+
+- Target commit `418f8c6e86f74a231a7acb500c8f3c4ecf97ca65` on main.
+  This handover follows the build in a documentation-only commit.
+- Asset `Build_Release/Release/v2026.12.20.006/Captain-Claw-Coop-Windows.zip`
+- SHA-256 `e4e0a7397a4fd8b714f2850707dea60c2f87c24662758f71cf01937ce1d5a4ed`
+- Verified version.txt matches the tag. No REZ or save XML in the ZIP.
+
+### Release notes since .004
+
+- Scarlet runs and jumps 15% further with 75 maximum HP in co-op and
+  PvP (`4a31e5a`). Solo retains Claw's movement and health.
+- `75c0bc4` and `418f8c6` supersede the knife hold in `fd67f00`.
+  Dodge and parry remain on hold. Scarlet replaces the pistol with three
+  knives in solo, local and online co-op. Y or Left Alt throws one.
+  Recover one every four seconds during play, even with another weapon
+  selected. Magic and dynamite remain available. Claw keeps his bullets.
+- Restored the gold background under the knife and count on both HUDs.
+  See [Scarlet mechanics](SCARLET_MECHANICS.md) for implementation details.
+
+### Verification and publishing
+
+Windows build, solo Scarlet menu and keyboard throws (3 to 0 to 3),
+Claw selection, visual checks of both HUDs, all 11 co-op map smoke tests,
+test-online.ps1, test-viewer.ps1 and TestRealPackage passed on .006.
+Physical controllers and two PCs on different networks remain unverified.
+
+Before publishing, check live tags and releases for collisions. Push the
+reviewed commits and publish the exact ZIP above as a GitHub prerelease
+targeting the build commit. Keep the asset name unchanged for Update.exe.
+Leave the owner's modified Build_Release/SAVES.XML untouched. If game
+code changes or the tag is taken, build a fresh tag with the script below.
+After publication, verify the release asset digest and test Update.exe
+from .004. Record the result here and in ONLINE.md.
+
+
 ## For players
 
 Extract the full Windows ZIP to a writable folder once. Add your own
@@ -92,6 +131,8 @@ and checks preservation before moving it to Build_Release/Release/TAG/.
 It never uploads anything. Keep the release ZIP name unchanged.
 
 ## Changelog
+
+- **2026-12-20** Codex verified the .006 package and recorded the release handover for Claude.
 
 - **2026-12-20** — Claude ran tools/build_playtest.ps1 for
   v2026.12.20.003. The build, all 11 maps, online, dropout, Worker, bridge
