@@ -2,15 +2,15 @@
 
 ## Handover between Codex and Claude
 
-**Updated 2026-12-19 · Codex · phase 2 in progress**
+**Updated 2026-12-20 · Codex · phase 2 in progress**
 
 - **Done** — Multiplayer → Online Coop shows Host Game and Join Game, disabled.
   The O key opens the page, Back, Escape and B return to Multiplayer.
   `AddCampaignPages` is in `OpenClaw/Engine/UserInterface/UserInterface.cpp`.
 - **Done** — Phase 1. The real game takes input from a test process and returns numbered state.
 - **In progress** — Phase 2. A second game instance as a client on the same PC.
-- **Next step** — Send the map number in Draw, load the matching map after a complete frame and test the 1 → 2 transition without the client writing saves.
-- **Who is working** — Nobody. The prototype is ready to be taken over.
+- **Next step** — Test the bridge against the Worker. Send the map number in Draw, load the matching map after a complete frame and test the 1 → 2 transition without the client writing saves.
+- **Who is working** — Codex, online/ and the online menu and transport in OpenClaw/Engine.
 - **Blockers** — None for the next local test. An operator account will be needed only
   to deploy the internet service. No secrets in the documentation.
 - **Last verified** — `test-online.ps1` passed (49.8 ms to a confirmed frame), `test-viewer.ps1` received 20 frames on the first map. `test-coop.ps1` passed locally on maps 1–11.
@@ -103,8 +103,8 @@ modes free of any internet dependency.
 | 0 · Menu | Skeleton done | Host Game and Join Game are visible and disabled. |
 | 1 · Local transport | Done | Two processes on one PC exchange input and numbered state without an account and without the cloud. Measure latency and reject another protocol version. |
 | 2 · Playable LAN | Two instances on one PC, map 1 | On two instances movement, jumping, fighting, pickups, death, checkpoints and level transitions work. Only the host saves. |
-| 3 · Rooms | Waiting | The host creates a code, the second player joins, a third is refused. Check code expiry and room teardown. Locally first. |
-| 4 · Internet | Waiting | On different networks verify a direct connection and a forced TURN relay. Measure data use in both modes. |
+| 3 · Rooms | Worker tested locally | The host creates a code, the second player joins, a third is refused. Check code expiry and room teardown. Locally first. |
+| 4 · Internet | Pion WebRTC bridge in progress | On different networks verify a direct connection and a forced TURN relay. Measure data use in both modes. |
 | 5 · Dropouts and comfort | Waiting | Verify reconnecting, resynchronisation after a return, pause, ping, error messages and hero choice. |
 
 For every game change build with `sh build_win.sh`, run `& .\test-coop.ps1`
@@ -175,7 +175,20 @@ game client only gets [temporary credentials](https://developers.cloudflare.com/
 Never put passwords or tokens in chat, documentation, the repository or the
 EXE.
 
+## Room service
+
+In `online/`, run `npm ci` then `node test.mjs`. Wrangler starts an isolated
+Worker and SQLite Durable Object. Codes last 180 seconds (1.5 seconds only
+in tests). POST bodies carry the code and independent 32-byte tokens.
+There are 30 signalling attempts and 180 polls per minute per source at
+each rate limiter location. The host consumes the answer and closes the room.
+TURN stays off unless explicitly enabled by an operator.
+
 ## Changelog
+
+- **2026-12-20 · Codex · 3** — The local Worker rejected a version mismatch and concurrent third player, protected the answer, and removed the room on close. See online/test.mjs.
+
+- **2026-12-20 · Codex** — Started rooms and WebRTC alongside phase 2. Go/Pion runs in a bundled child process so the Win32 game can keep its existing loopback protocol. Public deployment and TURN spending are not authorised.
 
 - **2026-12-19 · Claude · docs** — Translated to English, as everything
   published on GitHub is. Content unchanged.
