@@ -9,6 +9,8 @@ namespace Online
     bool LeaveGuest();
     bool WaitingForInput();
     void DrawConnection(SDL_Renderer* renderer);
+    bool StatsEvent(const SDL_Event& event);
+    unsigned RoundTrip();
     bool MissingPeer();
     bool HostIdle();
     bool RoomVisible();

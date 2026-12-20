@@ -28,10 +28,10 @@ func TestBridge(t *testing.T) {
 		return s
 	}
 	h, v := listen(), listen()
-	start := func(command string) chan string {
+	start := func(command, build string) chan string {
 		lines := make(chan string, 4)
 		go func() {
-			err := link(ctx, endpoint, command, func(s string) { lines <- s })
+			err := link(ctx, endpoint, command, build, func(s string) { lines <- s })
 			if err != nil {
 				lines <- err.Error()
 			}
@@ -50,9 +50,16 @@ func TestBridge(t *testing.T) {
 		}
 		return ""
 	}
-	a := start("host " + strconv.Itoa(h.LocalAddr().(*net.UDPAddr).Port))
+	const version = "v2026.12.20.002"
+	hostCmd := "host " + strconv.Itoa(h.LocalAddr().(*net.UDPAddr).Port)
+	first := start(hostCmd, version)
+	mismatch := start("join "+read(first, "CODE "), "v2026.12.20.001")
+	read(mismatch, "VERSION")
+	read(first, "VERSION")
+	t.Log("Both participants rejected different packaged versions")
+	a := start(hostCmd, version)
 	code := read(a, "CODE ")
-	b := start("join " + strings.ToLower(code[:4]+"-"+code[4:]))
+	b := start("join "+strings.ToLower(code[:4]+"-"+code[4:]), version)
 	read(a, "READY ")
 	port, _ := strconv.Atoi(read(b, "READY "))
 	ping := make([]byte, 16)

@@ -432,6 +432,7 @@ void BaseGameApp::StepLoop() {
         while (SDL_PollEvent(&event))
         {
 #ifdef _WIN32
+            if (Online::StatsEvent(event)) continue;
             if (Online::Viewer() && !Online::RoomVisible() && event.type != SDL_WINDOWEVENT && event.type != SDL_QUIT)
             {
                 if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE)

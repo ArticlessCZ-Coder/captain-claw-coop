@@ -26,7 +26,8 @@ reimplementation of *Captain Claw* (Monolith, 1997). Claw gets a partner:
   Start to pause.
 - **[Online co-op beta](ONLINE.md)** on Windows: share one short code in
   Multiplayer → Online Coop. The host plays Claw and chooses a level.
-  Scarlet joins over encrypted WebRTC. No player accounts. Direct connections
+  Scarlet joins over encrypted WebRTC. Press F3 or click the right stick to
+  show the build, role and round-trip time. No player accounts. Direct connections
   only for now, so some networks cannot connect.
 
 ## Running it

@@ -6,7 +6,7 @@
 
 - **Done** — Public signalling, room expiry, one guest per code, Windows menu, Pion bridge and host-selected maps. The Worker is live on Workers Free. TURN is off.
 - **Next step** — Play on two PCs on different networks. Check input latency, death, checkpoint recovery and map transitions under packet loss. Add a resumption ticket for full disconnects.
-- **Who is working** — Nobody. Audio and temporary packet-loss tests passed.
+- **Who is working** — Nobody. Stats and packaged build checks verified.
 - **Blockers** — No second physical network is available in this workspace. The owner authorised only free service. Never activate paid relay traffic without new approval.
 - **Last verified** — Host-selected voices and effects, four seconds of simulated packet loss and 20 fresh frames passed. The extracted Windows ZIP also passed test-viewer.ps1 -PublicRooms. Two isolated game instances on one PC. Local Worker via the actual menus loaded host-only level 2 and guest exit returned both to the menu. Public HTTPS pairing via test-viewer.ps1 -PublicRooms delivered 20 frames. A temporary level-finish event on the host took the viewer from 1 to 2 through the score screen without guest saves.
 
@@ -98,7 +98,7 @@ modes free of any internet dependency.
 | 2 · Playable LAN | Levels 1 and 2, effects and voices tested | On two instances movement, jumping, fighting, pickups, death, checkpoints and level transitions work. Only the host saves. |
 | 3 · Rooms | Public HTTPS pairing tested | The host creates a code, the second player joins, a third is refused. Check code expiry and room teardown. Locally first. |
 | 4 · Internet | Public signalling + WebRTC on one PC, no TURN | On different networks verify a direct connection and a forced TURN relay. Measure data use in both modes. |
-| 5 · Dropouts and comfort | Four-second game packet gap recovered | Verify reconnecting, resynchronisation after a return, pause, ping, error messages and hero choice. |
+| 5 · Dropouts and comfort | Packet gap recovered, RTT and version checks tested | Verify reconnecting, resynchronisation after a return, pause, ping, error messages and hero choice. |
 
 For every game change build with `sh build_win.sh`, run `& .\test-coop.ps1`
 for local regression, and report the two-process network test separately,
@@ -139,8 +139,7 @@ RauxControllableComponent assign IDs to images. On the client BaseGameApp
 skips simulation during play. GameHUD reads the host's values. Draw word 14 holds the level
 number in bits 8 and up, and the charge bit in bit 0. Only levels 1–11
 are accepted. On a change the viewer resets its scene after a full frame.
-Looping ambience, score animations, full reconnection after process exit
-and on-screen ping are still outstanding.
+Looping ambience, score animations and resuming after process exit remain outstanding.
 
 ## Live service
 
@@ -228,7 +227,29 @@ Run `node games.mjs` in online/ to verify SDL mixer acceptance of both types.
 datagrams in both directions for four seconds while keeping the channel open.
 It requires a fresh handshake and 20 new complete frames.
 
+### Playtest diagnostics
+
+Press F3 or click the right stick during online play to toggle role, build
+and RTT. The build identifier is also on the room screen. GameApp/Online.cpp
+sends a 24-byte ping (type 10) once a second. The guest echoes its timestamp
+in a pong (type 11). The host measures using only its own clock and averages
+three parts of the previous result with one part of the latest sample. The
+next ping carries that average to the guest. The figure includes game-loop
+and transport time, excludes rendering and ignores samples of one second
+or more. Waiting and reconnecting messages take precedence.
+
+Packaged companions compare version.txt in their signalling exchange. If
+two marked releases differ, both players are asked to run Update.exe.
+A development checkout or older companion without a marker may still join.
+This check is for compatibility, not authentication.
+
 ## Changelog
+
+- **2026-12-20 · Codex** — Both Pion peers rejected different marked builds and paired on matching versions. The game-window test passed F3 toggles, sound, RTT and exit. All 11 maps and public packet-gap recovery passed. Physical right stick clicks remain unverified.
+
+- **2026-12-20 · Codex** — F3 showed and hid stats in both game windows and measured 15 ms initial RTT locally. Testing packaged release mismatch handling next.
+
+- **2026-12-20 · Codex** — Started a connection overlay for testing builds and a version check for packaged releases. No Worker deployment needed.
 
 - **2026-12-20 · Codex** — Audio, four-second packet gap, clean build, all 11 local levels, test-online.ps1 (49.8 ms), viewer and public pairing passed. Physical playback and different networks remain unverified.
 

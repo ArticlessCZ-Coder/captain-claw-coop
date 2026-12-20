@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -66,8 +67,37 @@ func (r room) post(ctx context.Context, action, sdp string) (result, error) {
 	return out, errors.New("SERVICE")
 }
 
+// Label the signalling envelope, removing the optional line before handing
+// SDP to Pion. Developer builds without a marker can still join a playtest.
+const buildMarker = "a=x-claw-build:"
+
+var tagPattern = regexp.MustCompile("^v[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}\\.[0-9]{3}$")
+
+func localBuild() string {
+	data, _ := os.ReadFile("version.txt")
+	name := strings.TrimSpace(string(data))
+	if tagPattern.MatchString(name) {
+		return name
+	}
+	return "dev"
+}
+
+func mark(sdp, build string) string { return sdp + buildMarker + build + "\r\n" }
+func compatible(sdp *string, local string) bool {
+	before, other, found := strings.Cut(*sdp, buildMarker)
+	if !found {
+		return true
+	}
+	*sdp = before
+	other = strings.TrimSpace(other)
+	if other == "rejected" {
+		return false
+	}
+	return other == "dev" || (tagPattern.MatchString(other) && (local == "dev" || local == other))
+}
+
 // Gather once so no candidate or address exchange is exposed to players.
-func signal(ctx context.Context, pc *rtc.PeerConnection, r room, host bool, status func(string)) error {
+func signal(ctx context.Context, pc *rtc.PeerConnection, r room, host bool, build string, status func(string)) error {
 	var desc rtc.SessionDescription
 	var err error
 	if host {
@@ -76,6 +106,11 @@ func signal(ctx context.Context, pc *rtc.PeerConnection, r room, host bool, stat
 		offer, e := r.post(ctx, "join", "")
 		if e != nil {
 			return e
+		}
+		if !compatible(&offer.SDP, build) {
+			// Let the host leave the waiting screen immediately as well.
+			r.post(ctx, "answer", mark("v=0\r\n", "rejected"))
+			return errors.New("VERSION")
 		}
 		if pc.SetRemoteDescription(rtc.SessionDescription{Type: rtc.SDPTypeOffer, SDP: offer.SDP}) != nil {
 			return errors.New("VERSION")
@@ -97,10 +132,10 @@ func signal(ctx context.Context, pc *rtc.PeerConnection, r room, host bool, stat
 		return ctx.Err()
 	}
 	if !host {
-		_, err = r.post(ctx, "answer", pc.LocalDescription().SDP)
+		_, err = r.post(ctx, "answer", mark(pc.LocalDescription().SDP, build))
 		return err
 	}
-	if _, err = r.post(ctx, "create", pc.LocalDescription().SDP); err != nil {
+	if _, err = r.post(ctx, "create", mark(pc.LocalDescription().SDP, build)); err != nil {
 		return err
 	}
 	status("CODE " + r.code)
@@ -120,6 +155,9 @@ func signal(ctx context.Context, pc *rtc.PeerConnection, r room, host bool, stat
 			return e
 		}
 		if answer.SDP != "" {
+			if !compatible(&answer.SDP, build) {
+				return errors.New("VERSION")
+			}
 			if pc.SetRemoteDescription(rtc.SessionDescription{Type: rtc.SDPTypeAnswer, SDP: answer.SDP}) != nil {
 				return errors.New("VERSION")
 			}
@@ -130,7 +168,7 @@ func signal(ctx context.Context, pc *rtc.PeerConnection, r room, host bool, stat
 
 // Forward one datagram per DataChannel message. A guest learns the local
 // game port from its first ViewHello; a host knows the port from launch.
-func link(ctx context.Context, endpoint, command string, status func(string)) error {
+func link(ctx context.Context, endpoint, command, build string, status func(string)) error {
 	u, err := url.Parse(endpoint)
 	if err != nil || u.Host == "" || (u.Scheme != "https" && !(u.Scheme == "http" && u.Hostname() == "127.0.0.1")) || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return errors.New("SERVICE")
@@ -227,7 +265,7 @@ func link(ctx context.Context, endpoint, command string, status func(string)) er
 	} else {
 		pc.OnDataChannel(bind)
 	}
-	if err = signal(ctx, pc, r, host, status); err != nil {
+	if err = signal(ctx, pc, r, host, build, status); err != nil {
 		return err
 	}
 	var dc *rtc.DataChannel
@@ -288,7 +326,7 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go func() { input.Scan(); cancel() }()
-	if e = link(ctx, strings.TrimSpace(string(endpoint)), cmd, func(s string) { fmt.Println(s) }); e != nil && ctx.Err() == nil {
+	if e = link(ctx, strings.TrimSpace(string(endpoint)), cmd, localBuild(), func(s string) { fmt.Println(s) }); e != nil && ctx.Err() == nil {
 		fmt.Println("ERROR", e)
 	}
 }

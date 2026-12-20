@@ -13,6 +13,7 @@
 #include <SDL2/SDL_ttf.h>
 #include <string>
 #include <algorithm>
+#include <fstream>
 
 namespace
 {
@@ -82,6 +83,19 @@ namespace
     enum class Phase { Off, Editing, Connecting, Waiting, Selecting, Watching, Playing, Failed };
     Phase phase = Phase::Off;
     Uint32 missingSince = 0; // Bound reconnection attempts during play.
+    bool showStats=false; // Local preference only, never sent to the other player.
+    // Read once. Players can compare the installed build before starting a room.
+    const std::string& BuildName()
+    {
+        static std::string version=[] {
+            std::ifstream in("version.txt");
+            std::string label;
+            if (!(in>>label) || label.size()!=15 || label[0]!='v' ||
+                label.find_first_not_of("v0123456789.")!=std::string::npos) return std::string("dev");
+            return label;
+        }();
+        return version;
+    }
     bool hosting = false; // Determines which game role the companion forwards.
     int device = -1; // Device that selected the online menu item.
     std::string code, message; // Short-lived display state, never logged.
@@ -212,13 +226,31 @@ namespace Online
         return phase==Phase::Playing && hosting && missingSince!=0;
     }
 
+    // A right stick click is available even when both players use gamepads.
+    bool StatsEvent(const SDL_Event& event)
+    {
+        if (phase!=Phase::Playing) return false;
+        if ((event.type==SDL_KEYDOWN && !event.key.repeat && event.key.keysym.sym==SDLK_F3) ||
+            (event.type==SDL_CONTROLLERBUTTONDOWN && event.cbutton.button==SDL_CONTROLLER_BUTTON_RIGHTSTICK))
+        {
+            showStats=!showStats;
+            LOG(showStats ? "[ONLINE] Stats on" : "[ONLINE] Stats off");
+            return true;
+        }
+        return false;
+    }
+
     // Draw a short connection status over the last good frame.
     void DrawConnection(SDL_Renderer* renderer)
     {
-        if (phase!=Phase::Playing || (!missingSince && !HostIdle())) return;
+        if (phase!=Phase::Playing || (!missingSince && !HostIdle() && !showStats)) return;
+        auto status=BuildName()+"   "+(hosting?"Host":"Guest")+"   RTT "+
+            (RoundTrip()?std::to_string(RoundTrip())+" ms":"...");
+        if (HostIdle()) status="Waiting for host...";
+        if (missingSince) status="Reconnecting...";
         auto font=g_pApp->GetConsoleFont();
         if (!font) return;
-        auto surface=TTF_RenderUTF8_Blended(font, missingSince?"Reconnecting...":"Waiting for host...",
+        auto surface=TTF_RenderUTF8_Blended(font,status.c_str(),
             SDL_Color{255,224,142,255});
         if (!surface) return;
         auto texture=SDL_CreateTextureFromSurface(renderer,surface);
@@ -226,7 +258,7 @@ namespace Online
         SDL_GetRendererOutputSize(renderer,&w,&h);
         float sx,sy;
         SDL_RenderGetScale(renderer,&sx,&sy);
-        SDL_Rect dst={int((w/sx-surface->w)/2),int(h/sy/4),surface->w,surface->h};
+        SDL_Rect dst={int((w/sx-surface->w)/2),int(h/sy)-surface->h-8,surface->w,surface->h};
         SDL_FreeSurface(surface);
         if (!texture) return;
         SDL_SetRenderDrawColor(renderer,32,14,4,255);
@@ -262,7 +294,7 @@ namespace Online
                 IEventMgr::Get()->VQueueEvent(IEventDataPtr(new EventData_Menu_SwitchPage("MenuPage_OnlineCoop")));
             if (line=="ERROR FULL") return Fail("Room is full");
             if (line=="ERROR INVALID") return Fail("Invalid or expired code");
-            if (line=="ERROR VERSION") return Fail("Different game version");
+            if (line=="ERROR VERSION") return Fail("Different builds. Run Update.exe");
             if (line=="ERROR SERVICE") return Fail("Online service unavailable");
             if (line=="ERROR LIMIT") return Fail("Too many attempts. Try later");
             return Fail("Connection lost or timed out");
@@ -347,5 +379,6 @@ namespace Online
         if (phase==Phase::Waiting) draw("A / Enter: Copy Code",302,20);
         if (phase==Phase::Failed) draw("A / Enter: Retry",302,20);
         draw("B / Esc: Back",361,17);
+        draw("Build "+BuildName(),409,15);
     }
 }

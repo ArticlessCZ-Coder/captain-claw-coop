@@ -39,7 +39,7 @@ namespace
     // Fixed-width network-order words. No native structs or pointers on wire.
     constexpr Word Magic = 0x434C4157; // CLAW
     constexpr Word Version = 1;
-    enum Message : Word { Hello = 1, Welcome, WrongVersion, Input, Snapshot, Leave, ViewHello, Draw, Sound };
+    enum Message : Word { Hello = 1, Welcome, WrongVersion, Input, Snapshot, Leave, ViewHello, Draw, Sound, Ping, Pong };
     enum Button : Word { Jump = 1, Attack = 2, Shoot = 4, Block = 8, Cycle = 16, Regroup = 32 };
     constexpr unsigned SnapshotMs = 50; // 20 Hz
     constexpr unsigned NeutralMs = 250; // Never keep moving on lost input.
@@ -69,6 +69,20 @@ namespace
         }
     };
     Host host;
+    // Timestamp echoed unchanged by the guest. Only the host measures elapsed time.
+    struct Timing
+    {
+        Word sent=0, average=0; // Milliseconds. Zero means no complete round trip yet.
+        bool outstanding=false;
+        void Send(Message type,Word token,Word timestamp)
+        {
+            Word data[]={Magic,Version,type,token,timestamp,average};
+            for (auto& field : data) field=htonl(field);
+            sendto(host.socketId,reinterpret_cast<const char*>(data),sizeof(data),0,
+                reinterpret_cast<const sockaddr*>(&host.peer),sizeof(host.peer));
+        }
+    };
+    Timing timing;
     // Each chunk fits in 1200 bytes, including a repeated frame header.
     constexpr int HeaderWords = 16, SpriteWords = 6, PerChunk = 46, MaxChunks = 16;
     constexpr int Capacity = HeaderWords + SpriteWords * PerChunk;
@@ -252,6 +266,17 @@ namespace
         }
         if (!same || msg[1] != Version) return;
         if (msg[2] == Leave && bytes == 16) { host.Drop(); return; }
+        if (msg[2]==Pong && bytes==24 && timing.outstanding && msg[4]==timing.sent)
+        {
+            timing.outstanding=false;
+            const Word sample=now==timing.sent ? 1 : now-timing.sent;
+            if (sample<1000)
+            {
+                if (!timing.average) LOG("[ONLINE] First RTT " + std::to_string(sample) + " ms");
+                timing.average=timing.average ? (3*timing.average+sample+2)/4 : sample;
+            }
+            return;
+        }
         if (msg[2] != Input || bytes != 24) return;
         const Word delta = msg[4] - host.lastInput;
         if (!delta || delta >= 0x80000000u) return; // Old or duplicate packet.
@@ -283,6 +308,7 @@ namespace Online
         CloseViewer();
         if (host.socketId != INVALID_SOCKET) { closesocket(host.socketId); WSACleanup(); }
         host = Host();
+        timing = Timing();
         client = ViewerState();
         recording = wantsView = false;
         catalog = Catalog();
@@ -303,6 +329,8 @@ namespace Online
     {
         return Viewer() && client.current.seq && SDL_GetTicks()-client.current.arrived>1000;
     }
+
+    unsigned RoundTrip() { return timing.average; }
 
     int ReceivedLevel() { return int(client.current.flags >> 8); }
 
@@ -332,6 +360,12 @@ namespace Online
         host.playing = playing && Coop().ready;
         if (!host.playing || now - host.lastSeen >= NeutralMs) host.Neutral();
         if (host.session && now - host.lastSeen >= DropMs) host.Drop();
+        if (host.session && wantsView && now-timing.sent>=1000)
+        {
+            timing.sent=now;
+            timing.outstanding=true;
+            timing.Send(Ping,host.session,now);
+        }
         // Keep the guest connected while the host selects a level or pauses.
         if (host.session && !host.playing && now-host.lastSent >= 500)
         {
@@ -602,6 +636,11 @@ namespace Online
                 team.health = int(msg[12]); team.weapon = int(msg[13]); team.ammo = int(msg[14]);
                 team.bubble = msg[15] != 0;
                 team.connected = true;
+            }
+            else if (client.joined && msg[2]==Ping && bytes==24)
+            {
+                if (msg[5]<1000) timing.average=msg[5];
+                timing.Send(Pong,client.token,msg[4]);
             }
             else if (client.joined && msg[2] == Sound && bytes == 40) audio.Receive(msg);
             else if (client.joined && msg[2] == Draw) AcceptDraw(msg, bytes/4, now);

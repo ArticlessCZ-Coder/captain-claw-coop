@@ -93,6 +93,13 @@ try {
     Wait-GameLog 1 'Received 20 complete frames'
     Wait-GameLog 0 'Scarlet regrouped'
     Wait-GameLog 1 'Remote voice played'
+    Wait-GameLog 0 'First RTT'
+    foreach ($side in 0,1) {
+        Send-GameKey $side 114 # F3
+        Wait-GameLog $side 'Stats on'
+        Send-GameKey $side 114
+        Wait-GameLog $side 'Stats off'
+    }
     Send-GameKey 0 17 # Left Ctrl attacks
     Wait-GameLog 1 'Remote effect played'
     foreach ($side in 0,1){Wait-GameLog $side 'Level name: Claw - Level 2'}
