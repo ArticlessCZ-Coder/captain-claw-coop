@@ -637,8 +637,9 @@ void ClawPhysics::VAddDynamicActor(WeakActorPtr pActor)
     // given frame depends on approach speed and phase. The circle had been
     // hiding that all along by tapering to a point; the chamfer restores it,
     // while the flat middle keeps the contact normal vertical out to the corner.
-    // 8px is the tallest lip measured blocking him - the number to retune if
-    // either symptom comes back.
+    // The chamfer only climbs lips up to its own 8px height, though, and the
+    // circle used to climb 17px; the taller small steps between tiles are
+    // handled by SeamFilter in the contact listener (PHYSICS.md).
     //
     // Reaches down to where the circle's lowest point was (10px below the
     // nominal body - that sets Claw's standing height, so it must not move) and

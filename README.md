@@ -52,6 +52,7 @@ Detailed documentation:
 | [SCARLET_VOICE.md](SCARLET_VOICE.md) | Scarlet's voice lines |
 | [DIALOGUES.md](DIALOGUES.md), [DIALOGUE_RULES.md](DIALOGUE_RULES.md) | Claw and Scarlet conversations |
 | [SCARLET_ANIMATION.md](SCARLET_ANIMATION.md) | Scarlet's animation timing |
+| [PHYSICS.md](PHYSICS.md) | Player collision body and small steps |
 | [AGENTS.md](AGENTS.md) | Rules for contributors, human or AI |
 
 ## Credits

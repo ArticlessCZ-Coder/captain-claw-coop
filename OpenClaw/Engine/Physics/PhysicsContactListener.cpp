@@ -21,6 +21,13 @@
 
 int numFootContacts = 0;
 
+// Both players are CollisionFlag_Controller bodies; the filter needs the
+// world scale to turn its pixel limit into meters.
+PhysicsContactListener::PhysicsContactListener()
+    : m_SeamFilter(CollisionFlag_Controller, METERS_TO_PIXELS)
+{
+}
+
 #define SWAP_IF_FIXTURE_B_EQUALS(FixtureA, FixtureB, FixtureType) \
     if (FixtureB->GetUserData() == (void*)FixtureType) \
     { \
@@ -579,6 +586,9 @@ void PhysicsContactListener::BeginContact(b2Contact* pContact)
 
 void PhysicsContactListener::EndContact(b2Contact* pContact)
 {
+    // First, before any early return: Box2D reuses the contact's memory.
+    m_SeamFilter.EndContact(pContact);
+
     b2Fixture* pFixtureA = pContact->GetFixtureA();
     b2Fixture* pFixtureB = pContact->GetFixtureB();
 
@@ -776,7 +786,7 @@ void PhysicsContactListener::EndContact(b2Contact* pContact)
 
 void PhysicsContactListener::PreSolve(b2Contact* pContact, const b2Manifold* pOldManifold)
 {
-    
+    m_SeamFilter.PreSolve(pContact);
 }
 
 void PhysicsContactListener::PostSolve(b2Contact* pContact, const b2ContactImpulse* pImpulse)

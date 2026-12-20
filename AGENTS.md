@@ -33,6 +33,7 @@ co-op → online co-op over P2P (the host runs the game, TURN as a fallback).
 | [DIALOGUE_RULES.md](DIALOGUE_RULES.md) | When and in what order the game plays the conversations |
 | [UPDATES.md](UPDATES.md) | Windows updater, release layout and recovery |
 | [ONLINE.md](ONLINE.md) | Online co-op, current handover status between agents, next step, tests and operation |
+| [PHYSICS.md](PHYSICS.md) | Player collision body, stepping over small lips between tiles, seam test |
 | [MIYOO_PORT.md](MIYOO_PORT.md) | Changes inherited from the Miyoo Mini fork |
 | `build_win.sh` | Windows build (VS Build Tools 2026, 32-bit) |
 | `test-coop.ps1` | Co-op smoke test over levels 1–11 |
