@@ -54,6 +54,30 @@ The test suite uses disposable fixtures for install, repeated check, digest
 mismatch, file preservation, simulated interruption and rollback. To test a
 real ZIP set CLAW_PACKAGE to its absolute path and CLAW_TAG to the release tag.
 
+## Prepare a playtest with one command
+
+Use Windows x64, Visual Studio 2026 Build Tools, Git for Windows, Python 3,
+Node.js and Go 1.27.5 on PATH. Run `npm ci` once from online/ and put
+your own CLAW.REZ in Build_Release/. Commit the sources and playable media.
+From the root in PowerShell run:
+
+```powershell
+& .\tools\build_playtest.ps1 -Tag v2026.12.20.002
+```
+
+Omit -Tag for the first unused serial for today's date among local tags and
+output directories. Check against published releases before distributing.
+This command builds the game, bridge and updater. It runs all 11 maps, the
+input and dropout tests, local Worker, bridge and window tests, then packages
+and tests installation. It never deploys the Worker or creates a GitHub release.
+Game settings come from the committed config.xml. Only tracked game media
+is included. The SDL2_gfx source is cached after its first download.
+
+Do not redirect the script's output with `*>` in Windows PowerShell 5.1:
+the redirection turns CMake warnings on stderr into terminating errors. To
+keep a log, start it from Git Bash instead:
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/build_playtest.ps1 > playtest.log 2>&1`.
+
 ## Package a Windows build
 
 From a clean source revision run `sh build_win.sh` in Git Bash, then
@@ -68,6 +92,15 @@ and checks preservation before moving it to Build_Release/Release/TAG/.
 It never uploads anything. Keep the release ZIP name unchanged.
 
 ## Changelog
+
+- **2026-12-20** — Claude ran tools/build_playtest.ps1 for
+  v2026.12.20.003. The build, all 11 maps, online, dropout, Worker, bridge
+  and window tests passed. Packaging called `build.cmd` by bare name, which
+  cmd.exe does not find when `NoDefaultCurrentDirectoryInExePath` is set;
+  it now uses the full path. The rerun package passed TestRealPackage.
+  The ZIP is local only, not published.
+
+- **2026-12-20** — Added tools/build_playtest.ps1 for the complete local release process.
 
 - **2026-12-20** — Added an explicit updater for Windows GitHub Releases.
   The live public endpoint returned no releases. The complete download and

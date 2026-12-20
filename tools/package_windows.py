@@ -49,7 +49,8 @@ def build_gfx(tools):
     (GFX / "build.cmd").write_text(
         '@echo off\ncall "' + str(vcvars) + '" || exit /b 1\n'
         r'cl /nologo /LD /O2 /MT /DDLL_EXPORT /I..\..\ThirdParty\SDL2 SDL2_gfxPrimitives.c SDL2_rotozoom.c ..\..\ThirdParty\SDL2\lib\x86\SDL2.lib /link /OUT:SDL2_gfx.dll' + '\n')
-    run("cmd.exe", "/d", "/c", "build.cmd", cwd=GFX)
+    # Full path: cmd.exe skips the current folder when NoDefaultCurrentDirectoryInExePath is set.
+    run("cmd.exe", "/d", "/c", str(GFX / "build.cmd"), cwd=GFX)
 
 
 def package(tag):
@@ -68,6 +69,7 @@ def package(tag):
     with zipfile.ZipFile(source, "a", zipfile.ZIP_DEFLATED) as files:
         files.write(ROOT / "tools/package_windows.py", "tools/package_windows.py")
         files.write(ROOT / "UPDATES.md", "UPDATES.md")
+        files.write(ROOT / "tools/build_playtest.ps1", "tools/build_playtest.ps1")
     src = source.getvalue()
     output = OUT / "Release" / tag / ASSET
     output.parent.mkdir(exist_ok=True, parents=True)
@@ -81,13 +83,22 @@ def package(tag):
                      "libpng16-16.dll libwap.dll zlib1.dll openclaw-coop.exe claw-link.exe "
                      "claw-link-notices.txt online-service.txt Update.exe")
             for name in files.split():
-                z.write(OUT / name, name)
+                if name == "config.xml":
+                    # Ship clean defaults even if a playtest changed local options.
+                    z.writestr(name, subprocess.check_output(
+                        ["git", "show", "HEAD:Build_Release/config.xml"], cwd=ROOT))
+                else:
+                    z.write(OUT / name, name)
             for name in ("msvcp140.dll", "vcruntime140.dll"):
                 z.write(crt / name, name)
             z.write(GFX / "SDL2_gfx.dll", "SDL2_gfx.dll")
-            for folder, ext in (("scarlet-frames", "*.png"), ("duo-voice", "*.wav"), ("scarlet-voice", "*.wav")):
-                for p in sorted((OUT / folder).glob(ext)):
-                    z.write(p, p.relative_to(OUT))
+            # Exclude untracked media, including personal experiments.
+            media = subprocess.check_output([
+                "git", "ls-files", "-z", "Build_Release/scarlet-frames/*.png",
+                "Build_Release/duo-voice/*.wav", "Build_Release/scarlet-voice/*.wav"
+            ], cwd=ROOT).decode().split(chr(0))
+            for path in filter(None, media):
+                z.write(ROOT / path, (ROOT / path).relative_to(OUT))
             for name in ("LICENSE.txt", "ONLINE.md", "COOP.md", "UPDATES.md"):
                 z.write(ROOT / name, name)
             z.writestr("Source/source.zip", src)
@@ -100,6 +111,7 @@ Run openclaw-coop.exe. Choose Multiplayer > Online Coop.
 Host Game: A or Enter copies the code. Share it privately within three minutes.
 Join Game: paste with Ctrl+V and press Enter. The host chooses the level.
 Direct connections only. See ONLINE.md for limitations.
+F3 or right stick click shows your role, build and round-trip time.
 Close the game and run Update.exe for newer test versions. See UPDATES.md.
 Source/source.zip includes the build scripts. SDL2_gfx 1.0.4 by Andreas Schiffler
 has the old lrint fallback disabled for modern MSVC. See Source/gfx/.
