@@ -10,7 +10,7 @@ it on 2026-12-20 with the owner's approval. No signalling or protocol change.
 
 - **Done** — Public signalling, room expiry, one guest per code, Windows menu, Pion bridge and host-selected maps. The Worker is live on Workers Free. TURN is off.
 - **Next step** — Play on two PCs on different networks. Check input latency, death, checkpoint recovery and map transitions under packet loss. Add a resumption ticket for full disconnects.
-- **Who is working** — Nobody. Claude finished Codex's playtest script; the latest published prerelease is v2026.12.20.006 (owner approved); Update.exe installs it over older playtest builds.
+- **Who is working** — Nobody. Claude finished Codex's playtest script; the latest published prerelease is v2026.12.20.007 (owner approved), with connection diagnostics in log.txt; Update.exe installs it over older playtest builds.
 - **Blockers** — No second physical network is available in this workspace. The owner authorised only free service. Never activate paid relay traffic without new approval.
 - **Last verified** — Host-selected voices and effects, four seconds of simulated packet loss and 20 fresh frames passed. The extracted Windows ZIP also passed test-viewer.ps1 -PublicRooms. Two isolated game instances on one PC. Local Worker via the actual menus loaded host-only level 2 and guest exit returned both to the menu. Public HTTPS pairing via test-viewer.ps1 -PublicRooms delivered 20 frames. A temporary level-finish event on the host took the viewer from 1 to 2 through the score screen without guest saves.
 
@@ -273,6 +273,8 @@ from the guest for 20 s. Compare with the guest's log: if it has no
 packets were lost on the route.
 
 ## Changelog
+
+- **2026-12-20 · Claude · release** — Published v2026.12.20.007 with the owner's approval, targeting `298c4ba`: the connection diagnostics below. build_playtest.ps1 passed every test including TestBridge, games.mjs and TestRealPackage; the asset digest matches the ZIP (`d2019bb7…`). Next: a two-network attempt, then read both players' logs.
 
 - **2026-12-20 · Claude · diagnostics** — An online attempt between two networks ended with "Connection timed out" on the host, and neither log held the attempt. The game and claw-link.exe now log every step of a room without codes or addresses (table above), and log.txt of the previous run is kept as log-previous.txt. Tested: go test, test-viewer.ps1 -PublicRooms (route host -> host on one PC), online/games.mjs, test-coop.ps1 levels 1–11, test-online.ps1. Not yet seen on two networks.
 

@@ -135,6 +135,8 @@ It never uploads anything. Keep the release ZIP name unchanged.
 
 ## Changelog
 
+- **2026-12-20** Claude built and published v2026.12.20.007 (online connection diagnostics) with build_playtest.ps1; every test passed and the release digest matches `d2019bb746cd140cce8860d0336ebfe91231ecc3b9f77c0654efe3f3f9d23f2b`.
+
 - **2026-12-20** Claude published v2026.12.20.006 from Codex's verified ZIP; the digest matches.
 
 - **2026-12-20** Codex verified the .006 package and recorded the release handover for Claude.
