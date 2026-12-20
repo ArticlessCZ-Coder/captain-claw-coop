@@ -207,8 +207,10 @@ offset 2 px right and down. On the selected item a glow is computed instead
 of the shadow, from the palette of the highlighted Load Game, out to about
 4 px.
 
-Disabled items use the brown palette and the word GAME from the original
-disabled Game Lobby item. J is built from strokes of U. Spacing, glow and
+The word GAME is copied whole from the normal (yellow) Game Lobby item,
+`MULTIPLAYER/003_GAMELOBBY.PCX`. Disabled items recolour every letter,
+GAME included, to the seven brown shades of the original disabled Game
+Lobby. J is built from strokes of U. Spacing, glow and
 underlines of the new labels are reconstructed. Everything is made in memory
 when the menu loads. The original game's graphics stay in the player's
 licensed archive; no images from it are added to the repository.
@@ -459,6 +461,11 @@ flies in a bubble after a second. The log shows `bubble (off-screen)` and
   data. They are in `.gitignore` and stay local.
 
 ## Changelog
+
+- **2026-12-20:** GAME in HOST GAME and JOIN GAME was taken from the
+  disabled (brown) Game Lobby image, so it stayed unlit next to the bright
+  HOST and JOIN. It now comes from the normal image; checked on a screenshot
+  of the Online Coop menu.
 
 - **2026-12-20:** Online Coop now starts code-based multiplayer on Windows.
   The host uses the local co-op level picker and saves. See ONLINE.md.

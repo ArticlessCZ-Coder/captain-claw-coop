@@ -174,8 +174,11 @@ static shared_ptr<Image> MenuLabel(const std::string& text, const std::string& s
         {'H', {"010_help",4,29,4}}, {'S', {"008_options",139,158,4}},
         {'Y', {"003_multiplayer",183,207,6}},
         {'T', {"008_options",52,75,4}}, {'J', {"003_multiplayer",38,57,6}},
-        // The entire disabled GAME word is already present in GAME LOBBY.
-        {'G', {"multiplayer/005_gamelobby",5,109,4}}
+        // The whole GAME word, from the normal (yellow) GAME LOBBY item.
+        // 005_gamelobby is the same layout in the disabled brown, which left
+        // GAME unlit next to bright letters in HOST GAME and JOIN GAME;
+        // disabled labels recolour it below like every other letter.
+        {'G', {"multiplayer/003_gamelobby",5,109,4}}
     };
     const bool disabled = state == "DisabledImage";
     const bool active = state == "ActiveImage";
@@ -228,7 +231,7 @@ static shared_ptr<Image> MenuLabel(const std::string& text, const std::string& s
                 if (c == 'J' && y < 15 && x < 47) continue;
                 Uint8 color = row[x];
                 if (!color || color == 41) continue;
-                if (disabled && c != 'G')
+                if (disabled)
                 {
                     // The seven brown shades from the disabled GAME LOBBY.
                     const auto rgb = surface->format->palette->colors[color];
