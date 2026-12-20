@@ -54,8 +54,23 @@ The test suite uses disposable fixtures for install, repeated check, digest
 mismatch, file preservation, simulated interruption and rollback. To test a
 real ZIP set CLAW_PACKAGE to its absolute path and CLAW_TAG to the release tag.
 
+## Package a Windows build
+
+From a clean source revision run `sh build_win.sh` in Git Bash, then
+`& .\online\build.ps1` in PowerShell, and build the updater as above.
+Run `python tools/package_windows.py v2026.12.20.001` from the repository root
+with a new tag. This uses the same Visual Studio 2026 tools as the game.
+The packager downloads the pinned SDL2_gfx 1.0.4 source on first use,
+verifies its checksum, and builds the release graphics DLL without a debug
+runtime. It includes the source revision, voice packs, companion and updater.
+The package test installs the ZIP into a disposable older game directory
+and checks preservation before moving it to Build_Release/Release/TAG/.
+It never uploads anything. Keep the release ZIP name unchanged.
+
 ## Changelog
 
-- **2026-12-20** â€” Added an explicit updater for Windows GitHub Releases.
+- **2026-12-20** — Added an explicit updater for Windows GitHub Releases.
   The live public endpoint returned no releases. The complete download and
   replacement flow was tested against local release metadata and fixtures.
+
+- **2026-12-20** — Added a repeatable Windows ZIP builder with a disposable installation test.
