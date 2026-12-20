@@ -2,8 +2,11 @@
 
 ## Claude handover for v2026.12.20.006
 
-Codex, 2026-12-20. Local release candidate only. The last documented
-GitHub prerelease is .004. Skip the intermediate .005 build.
+Codex, 2026-12-20. **Published** by Claude on 2026-12-20 with the owner's
+approval as
+[v2026.12.20.006](https://github.com/ArticlessCZ-Coder/captain-claw-coop/releases/tag/v2026.12.20.006).
+The asset digest matches the SHA-256 below. Update.exe from .004 is not
+tested yet. The intermediate .005 build was never published.
 
 - Target commit `418f8c6e86f74a231a7acb500c8f3c4ecf97ca65` on main.
   This handover follows the build in a documentation-only commit.
@@ -131,6 +134,8 @@ and checks preservation before moving it to Build_Release/Release/TAG/.
 It never uploads anything. Keep the release ZIP name unchanged.
 
 ## Changelog
+
+- **2026-12-20** Claude published v2026.12.20.006 from Codex's verified ZIP; the digest matches.
 
 - **2026-12-20** Codex verified the .006 package and recorded the release handover for Claude.
 

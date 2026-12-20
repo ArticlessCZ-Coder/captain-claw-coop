@@ -3,14 +3,14 @@
 ## Handover between Codex and Claude
 
 **Release handover, 2026-12-20** — Claude, see [UPDATES.md](UPDATES.md#claude-handover-for-v20261220006)
-for the local .006 candidate, target commit, verified ZIP, release notes and
-checks. Codex has not published it. No signalling or protocol change.
+for the .006 target commit, ZIP, release notes and checks. Claude published
+it on 2026-12-20 with the owner's approval. No signalling or protocol change.
 
 **Updated 2026-12-20 · Claude · Windows online beta**
 
 - **Done** — Public signalling, room expiry, one guest per code, Windows menu, Pion bridge and host-selected maps. The Worker is live on Workers Free. TURN is off.
 - **Next step** — Play on two PCs on different networks. Check input latency, death, checkpoint recovery and map transitions under packet loss. Add a resumption ticket for full disconnects.
-- **Who is working** — Nobody. Claude finished Codex's playtest script; the latest published prerelease is v2026.12.20.004 (owner approved); Update.exe installs it over older playtest builds.
+- **Who is working** — Nobody. Claude finished Codex's playtest script; the latest published prerelease is v2026.12.20.006 (owner approved); Update.exe installs it over older playtest builds.
 - **Blockers** — No second physical network is available in this workspace. The owner authorised only free service. Never activate paid relay traffic without new approval.
 - **Last verified** — Host-selected voices and effects, four seconds of simulated packet loss and 20 fresh frames passed. The extracted Windows ZIP also passed test-viewer.ps1 -PublicRooms. Two isolated game instances on one PC. Local Worker via the actual menus loaded host-only level 2 and guest exit returned both to the menu. Public HTTPS pairing via test-viewer.ps1 -PublicRooms delivered 20 frames. A temporary level-finish event on the host took the viewer from 1 to 2 through the score screen without guest saves.
 
@@ -248,6 +248,8 @@ A development checkout or older companion without a marker may still join.
 This check is for compatibility, not authentication.
 
 ## Changelog
+
+- **2026-12-20 · Claude · release** — Published v2026.12.20.006 as a GitHub prerelease with the owner's approval, targeting `418f8c6`: Scarlet's agile build and throwing knives, the gold ammo plate. The asset digest matches Codex's verified ZIP. Update.exe from .004 is not tested yet.
 
 - **2026-12-20** Linked the .006 release handover for solo and co-op knives.
 
