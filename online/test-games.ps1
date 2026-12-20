@@ -56,6 +56,9 @@ try {
             $_.Name -in 'config.xml','MENU.xml','MidiProc.exe','openclaw-coop.exe','claw-link.exe'
         } | Copy-Item -Destination $dst
         Copy-Item "$src\scarlet-frames" -Destination $dst -Recurse
+        foreach ($folder in 'scarlet-voice','duo-voice'){
+            Copy-Item "$src\$folder" -Destination $dst -Recurse
+        }
         Set-Content -LiteralPath "$dst\online-service.txt" -Value $Endpoint -Encoding ASCII
         if ($side -eq 0) {
             # Only the host has unlocked Battlements.
@@ -89,6 +92,9 @@ try {
     Wait-GameLog 0 'Partner joined'
     Wait-GameLog 1 'Received 20 complete frames'
     Wait-GameLog 0 'Scarlet regrouped'
+    Wait-GameLog 1 'Remote voice played'
+    Send-GameKey 0 17 # Left Ctrl attacks
+    Wait-GameLog 1 'Remote effect played'
     foreach ($side in 0,1){Wait-GameLog $side 'Level name: Claw - Level 2'}
     if(Test-Path "$dir\1\COOP-SAVES.XML"){throw 'Guest wrote saves'}
     # Guest Escape must close the link, not the application.

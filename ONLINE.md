@@ -5,10 +5,10 @@
 **Updated 2026-12-20 · Codex · Windows online beta**
 
 - **Done** — Public signalling, room expiry, one guest per code, Windows menu, Pion bridge and host-selected maps. The Worker is live on Workers Free. TURN is off.
-- **Next step** — Play on two PCs on different networks. Check input latency, death, checkpoint recovery and map transitions under packet loss. Add sound events and a resumption ticket for full disconnects.
-- **Who is working** — Nobody. Ready for a two-network playtest.
+- **Next step** — Play on two PCs on different networks. Check input latency, death, checkpoint recovery and map transitions under packet loss. Add a resumption ticket for full disconnects.
+- **Who is working** — Nobody. Audio and temporary packet-loss tests passed.
 - **Blockers** — No second physical network is available in this workspace. The owner authorised only free service. Never activate paid relay traffic without new approval.
-- **Last verified** — The extracted Windows ZIP also passed test-viewer.ps1 -PublicRooms. Two isolated game instances on one PC. Local Worker via the actual menus loaded host-only level 2 and guest exit returned both to the menu. Public HTTPS pairing via test-viewer.ps1 -PublicRooms delivered 20 frames. A temporary level-finish event on the host took the viewer from 1 to 2 through the score screen without guest saves.
+- **Last verified** — Host-selected voices and effects, four seconds of simulated packet loss and 20 fresh frames passed. The extracted Windows ZIP also passed test-viewer.ps1 -PublicRooms. Two isolated game instances on one PC. Local Worker via the actual menus loaded host-only level 2 and guest exit returned both to the menu. Public HTTPS pairing via test-viewer.ps1 -PublicRooms delivered 20 frames. A temporary level-finish event on the host took the viewer from 1 to 2 through the score screen without guest saves.
 
 ### How to pick up on a small token budget
 
@@ -95,10 +95,10 @@ modes free of any internet dependency.
 |---|---|---|
 | 0 · Menu | Windows tested | Host Game and Join Game start pairing from the menu. |
 | 1 · Local transport | Done | Two processes on one PC exchange input and numbered state without an account and without the cloud. Measure latency and reject another protocol version. |
-| 2 · Playable LAN | Two instances, levels 1 and 2 verified | On two instances movement, jumping, fighting, pickups, death, checkpoints and level transitions work. Only the host saves. |
+| 2 · Playable LAN | Levels 1 and 2, effects and voices tested | On two instances movement, jumping, fighting, pickups, death, checkpoints and level transitions work. Only the host saves. |
 | 3 · Rooms | Public HTTPS pairing tested | The host creates a code, the second player joins, a third is refused. Check code expiry and room teardown. Locally first. |
 | 4 · Internet | Public signalling + WebRTC on one PC, no TURN | On different networks verify a direct connection and a forced TURN relay. Measure data use in both modes. |
-| 5 · Dropouts and comfort | Pause, retry, leave implemented | Verify reconnecting, resynchronisation after a return, pause, ping, error messages and hero choice. |
+| 5 · Dropouts and comfort | Four-second game packet gap recovered | Verify reconnecting, resynchronisation after a return, pause, ping, error messages and hero choice. |
 
 For every game change build with `sh build_win.sh`, run `& .\test-coop.ps1`
 for local regression, and report the two-process network test separately,
@@ -139,7 +139,7 @@ RauxControllableComponent assign IDs to images. On the client BaseGameApp
 skips simulation during play. GameHUD reads the host's values. Draw word 14 holds the level
 number in bits 8 and up, and the charge bit in bit 0. Only levels 1–11
 are accepted. On a change the viewer resets its scene after a full frame.
-Guest sound events, score animations, full reconnection after process exit
+Looping ambience, score animations, full reconnection after process exit
 and on-screen ping are still outstanding.
 
 ## Live service
@@ -214,7 +214,27 @@ SDL2_gfx DLL uses the primitives and rotozoom sources from version 1.0.4,
 with the legacy lrint fallback disabled for modern MSVC. This avoids
 requiring the MSVCR120D debug runtime. See START-HERE.txt in the archive.
 
+### Remote effects and dialogue
+
+HumanView queues non-looping WAV events accepted by the host voice rules.
+Online.cpp sends type 9 (40 bytes): header, serial, level, local sound ID,
+volume, angle and distance. Match case-folded names against the local archive
+and the two local voice folders. Missing takes are skipped. No filenames or
+recordings are received. Repeat up to eight new events per tick over three
+snapshots, with a 64-event deduplication window. Music stays local.
+
+Run `node games.mjs` in online/ to verify SDL mixer acceptance of both types.
+`& .\test-viewer.ps1 -PublicRooms -Interrupt -TimeoutSeconds 35` drops game
+datagrams in both directions for four seconds while keeping the channel open.
+It requires a fresh handshake and 20 new complete frames.
+
 ## Changelog
+
+- **2026-12-20 · Codex** — Audio, four-second packet gap, clean build, all 11 local levels, test-online.ps1 (49.8 ms), viewer and public pairing passed. Physical playback and different networks remain unverified.
+
+- **2026-12-20 · Codex** — online/games.mjs verified playback of a voice and effect in the guest mixer, then return to the menu. Next verify recovery after four seconds without packets.
+
+- **2026-12-20 · Codex** — Started sound replication and loss tests. No changes to the hosted service or TURN budget.
 
 - **2026-12-20 · Codex · package** — Verified ZIP integrity, excluded original game data, saves and build logs. Extracted into a temporary directory, added CLAW.REZ only there and confirmed 20 frames over WebRTC with public signalling. No package uploaded.
 

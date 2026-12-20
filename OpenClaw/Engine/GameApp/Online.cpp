@@ -4,6 +4,8 @@
 #endif
 #include <winsock2.h>
 #include "Online.h"
+#include "../Audio/Audio.h"
+#include "../Resource/Loaders/WavLoader.h"
 #include "Internet.h"
 #include "../Events/Events.h"
 #include "../Events/EventMgr.h"
@@ -37,7 +39,7 @@ namespace
     // Fixed-width network-order words. No native structs or pointers on wire.
     constexpr Word Magic = 0x434C4157; // CLAW
     constexpr Word Version = 1;
-    enum Message : Word { Hello = 1, Welcome, WrongVersion, Input, Snapshot, Leave, ViewHello, Draw };
+    enum Message : Word { Hello = 1, Welcome, WrongVersion, Input, Snapshot, Leave, ViewHello, Draw, Sound };
     enum Button : Word { Jump = 1, Attack = 2, Shoot = 4, Block = 8, Cycle = 16, Regroup = 32 };
     constexpr unsigned SnapshotMs = 50; // 20 Hz
     constexpr unsigned NeutralMs = 250; // Never keep moving on lost input.
@@ -120,6 +122,102 @@ namespace
     };
     ViewerState client;
 
+    // Stable identifiers let two installations omit optional takes independently.
+    // Always resolve against local files. The wire never carries a file name.
+    Word SoundId(const std::string& path)
+    {
+        Word id = 2166136261u; // FNV-1a, only for matching resource names.
+        for (unsigned char c : path)
+            id = (id ^ Word(SDL_tolower(c))) * 16777619u;
+        return id;
+    }
+
+    struct AudioStream
+    {
+        using Cue = std::array<Word, 10>; // header, serial, map, sound, volume, angle, distance
+        std::map<Word,std::string> files; // Built lazily on the viewer.
+        std::vector<Cue> recent, pending; // Repeat over three snapshots to absorb loss.
+        Word serial = 0, highest = 0;
+        std::array<Word,64> seen = {}; // Accept reordered packets once per serial.
+        bool voiceLogged = false, effectLogged = false;
+
+        void Index()
+        {
+            for (auto path : g_pApp->GetResourceCache()->Match("*.wav"))
+            {
+                if (path.empty()) continue;
+                if (path.front()!='/') path.insert(0,"/");
+                files.emplace(SoundId(path),path);
+            }
+            for (const std::string dir : {"duo-voice/","scarlet-voice/"})
+            {
+                WIN32_FIND_DATAA data = {};
+                auto search=FindFirstFileA((dir+"*.wav").c_str(),&data);
+                if (search==INVALID_HANDLE_VALUE) continue;
+                do {
+                    if (data.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT)) continue;
+                    const auto path=dir+data.cFileName;
+                    files.emplace(SoundId(path),path);
+                } while (FindNextFileA(search,&data));
+                FindClose(search);
+            }
+        }
+
+        void Send()
+        {
+            for (auto cue : recent)
+            {
+                for (auto& field : cue) field=htonl(field);
+                sendto(host.socketId,reinterpret_cast<const char*>(cue.data()),sizeof(cue),0,
+                    reinterpret_cast<const sockaddr*>(&host.peer),sizeof(host.peer));
+            }
+        }
+
+        void Receive(const Word* msg)
+        {
+            if (!msg[4] || msg[5]<1 || msg[5]>11 || msg[7]>255 || msg[8]>720 || msg[9]>255) return;
+            const Word id=msg[4];
+            if (highest>=id && highest-id>=seen.size()) return;
+            if (seen[id%seen.size()]==id || pending.size()>=24) return;
+            seen[id%seen.size()]=id;
+            if (id>highest) highest=id;
+            Cue cue;
+            std::copy(msg,msg+cue.size(),cue.begin());
+            pending.push_back(cue);
+        }
+
+        // Defer opening lines while the client is still loading its level.
+        void Play(int level)
+        {
+            if (pending.empty()) return;
+            if (files.empty()) Index();
+            for (const auto& cue : pending)
+            {
+                if (int(cue[5])!=level) continue;
+                auto it=files.find(cue[6]);
+                if (it==files.end()) continue;
+                auto wav=WavResourceLoader::LoadAndReturnSound(it->second.c_str());
+                if (!wav) continue;
+                SoundProperties props;
+                props.volume=int(cue[7]);
+                props.angle=int(cue[8]);
+                props.distance=int(cue[9]);
+                if (g_pApp->GetAudio()->PlaySound(wav.get(),props))
+                {
+                    bool disk=it->second.front()!='/';
+                    bool& logged=disk?voiceLogged:effectLogged;
+                    if (!logged) LOG(disk ? "[ONLINE] Remote voice played" : "[ONLINE] Remote effect played");
+                    logged=true;
+                }
+            }
+            pending.clear();
+        }
+    };
+    AudioStream audio;
+    // Keep at most three batches of eight cues so a busy frame cannot starve input.
+    std::array<unsigned,3> batches = {};
+
+
 
     // Header only replies are also used before the peer is accepted.
     void Reply(const sockaddr_in& to, Message type, Word session)
@@ -188,6 +286,8 @@ namespace Online
         client = ViewerState();
         recording = wantsView = false;
         catalog = Catalog();
+        audio = AudioStream();
+        batches = {};
         drawList.clear();
     }
 
@@ -273,8 +373,18 @@ namespace Online
         return true;
     }
 
-    // Snapshot coordinates are signed whole pixels. Acknowledge the newest
-    // input sequence so clients can measure input-to-state round trips.
+    // Queue only events accepted by the host rather than independently rolling voices.
+    void QueueSound(const std::string& path,const SoundProperties& props)
+    {
+        if (!host.session || !wantsView || !host.playing || Viewer() || props.loops || batches[2]>=8) return;
+        auto map=g_pApp->GetGameLogic()->GetCurrentLevelData();
+        if (!map) return;
+        audio.recent.push_back({Magic,Version,Sound,host.session,++audio.serial,
+            Word(map->GetLevelNumber()),SoundId(path),Word(props.volume),Word(props.angle),Word(props.distance)});
+        ++batches[2];
+    }
+
+    // Coordinates use whole pixels. Each snapshot acknowledges the latest input.
     void Publish()
     {
         if (!host.session || !Coop().ready || !host.playing) return;
@@ -294,6 +404,12 @@ namespace Online
         sendto(host.socketId, reinterpret_cast<const char*>(msg), sizeof(msg), 0,
             reinterpret_cast<const sockaddr*>(&host.peer), sizeof(host.peer));
         host.lastSent = now;
+        if (wantsView)
+        {
+            audio.Send();
+            audio.recent.erase(audio.recent.begin(),audio.recent.begin()+batches[0]);
+            batches={batches[1],batches[2],0};
+        }
         recording = wantsView;
         drawList.clear();
     }
@@ -466,7 +582,11 @@ namespace Online
             if (msg[0] != Magic || msg[1] != Version || msg[3] != client.token) continue;
             if (msg[2] == Welcome && bytes == 16)
             {
-                if (!client.joined) LOG("[ONLINE] Viewer joined");
+                if (!client.joined)
+                {
+                    LOG("[ONLINE] Viewer joined");
+                    client.completeFrames = 0; // Recheck stream health after reconnection.
+                }
                 client.joined = true;
                 client.lastPacket = now;
             }
@@ -483,6 +603,7 @@ namespace Online
                 team.bubble = msg[15] != 0;
                 team.connected = true;
             }
+            else if (client.joined && msg[2] == Sound && bytes == 40) audio.Receive(msg);
             else if (client.joined && msg[2] == Draw) AcceptDraw(msg, bytes/4, now);
         }
         if (client.joined && now - client.lastPacket > DropMs)
@@ -511,6 +632,7 @@ namespace Online
             IEventMgr::Get()->VTriggerEvent(IEventDataPtr(new EventData_Request_Reset_Level()));
             return;
         }
+        if (level && logic->GetGameState()==GameState_IngameRunning) audio.Play(level);
         // The guest cannot steer through the level picker or the host pause screen.
         const Word bits = logic->GetGameState()==GameState_Menu || HostIdle() ? 5 : InputBits();
         if (bits == client.lastBits && now-client.lastSend < 16) return;

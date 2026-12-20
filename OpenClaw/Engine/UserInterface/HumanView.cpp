@@ -1,6 +1,7 @@
 #include "HumanView.h"
 #ifdef _WIN32
 #include "../GameApp/Internet.h"
+#include "../GameApp/Online.h"
 #endif
 #include "../GameApp/BaseGameApp.h"
 #include "../GameApp/ScarletVoice.h"
@@ -692,7 +693,12 @@ void HumanView::RequestPlaySoundDelegate(IEventDataPtr pEventData)
                 // ScarletVoice keeps Claw and Scarlet from talking over
                 // each other (see ScarletVoice.h).
                 if (pSound && ScarletVoice::NoteSoundPlayed(pSoundInfo->soundToPlay, pSound.get()))
+                {
                     g_pApp->GetAudio()->PlaySound(pSound.get(), soundProperties);
+#ifdef _WIN32
+                    Online::QueueSound(pSoundInfo->soundToPlay, soundProperties);
+#endif
+                }
             }
         }
     }
