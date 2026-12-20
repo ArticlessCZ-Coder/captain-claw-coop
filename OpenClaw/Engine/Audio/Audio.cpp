@@ -60,7 +60,14 @@ bool Audio::Initialize(const GameOptions& config)
         return false;
     }
 
-    Mix_AllocateChannels(config.mixingChannels);
+    // 16 channels are reserved for ambient loops below. A config.xml kept by
+    // Update.exe from an older install may ask for as few as 24, leaving 8
+    // for effects and voices; a busy level then fills them and every later
+    // sound, Scarlet's voice included, fails with "No free channels".
+    const int mixingChannels = config.mixingChannels < 64 ? 64 : config.mixingChannels;
+    Mix_AllocateChannels(mixingChannels);
+    LOG("[AUDIO] Mixing channels " + std::to_string(mixingChannels) + " (config " +
+        std::to_string(config.mixingChannels) + ")");
 
     int reservedChannels = Mix_ReserveChannels(16);
 #ifndef __EMSCRIPTEN__

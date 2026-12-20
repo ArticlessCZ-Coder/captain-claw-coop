@@ -63,6 +63,11 @@ It does not replace itself, so a future updater change may need a new copy.
   startup commands and unrelated files alone. Custom edits to managed game
   files (including matching voice takes and sprites) may be replaced.
   Files retired by a new release remain on disk.
+- Because `config.xml` is kept, a new setting can never rely on it. The game
+  enforces minimums itself instead: it always mixes at least 64 sound
+  channels (`Audio.cpp`), since 16 are reserved for ambient loops and a low
+  `MixingChannels` left too few for effects and voices. log.txt shows
+  `[AUDIO] Mixing channels N (config M)`.
 - `updater/update.go` accepts only known filenames, numbered frames and
   voice paths in the two game folders. It checks GitHub's SHA-256 digest,
   file sizes, tag and required contents before replacing anything.
@@ -134,6 +139,8 @@ and checks preservation before moving it to Build_Release/Release/TAG/.
 It never uploads anything. Keep the release ZIP name unchanged.
 
 ## Changelog
+
+- **2026-12-20** A playtester heard no voices or effects: log.txt filled with "No free channels available" from level start. With MixingChannels 16 the same build reproduced it; the game now mixes at least 64 channels whatever config.xml says (verified: 0 errors with config 16, test-coop.ps1 levels 1–11, test-online.ps1). The tester's actual config value is unknown.
 
 - **2026-12-20** Claude built and published v2026.12.20.007 (online connection diagnostics) with build_playtest.ps1; every test passed and the release digest matches `d2019bb746cd140cce8860d0336ebfe91231ecc3b9f77c0654efe3f3f9d23f2b`.
 
