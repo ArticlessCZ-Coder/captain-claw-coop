@@ -31,6 +31,7 @@ co-op → online co-op over P2P (the host runs the game, TURN as a fallback).
 | [SCARLET_VOICE.md](SCARLET_VOICE.md) | Scarlet's voice lines: texts, file names, conversion, when the game plays them |
 | [DIALOGUES.md](DIALOGUES.md) | Claw and Scarlet conversations: texts and file names to record |
 | [DIALOGUE_RULES.md](DIALOGUE_RULES.md) | When and in what order the game plays the conversations |
+| [UPDATES.md](UPDATES.md) | Windows updater, release layout and recovery |
 | [ONLINE.md](ONLINE.md) | Online co-op, current handover status between agents, next step, tests and operation |
 | [MIYOO_PORT.md](MIYOO_PORT.md) | Changes inherited from the Miyoo Mini fork |
 | `build_win.sh` | Windows build (VS Build Tools 2026, 32-bit) |

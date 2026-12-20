@@ -9,6 +9,8 @@ reimplementation of *Captain Claw* (Monolith, 1997). Claw gets a partner:
 
 ## Features
 
+- **[Windows updater](UPDATES.md)**: close the game and run Update.exe to
+  install a newer GitHub playtest release while keeping saves and settings.
 - **Controller-only play**: navigate menus with either gamepad. Press A to
   claim a hero in solo or local co-op, or Enter to use the keyboard.
 - **Local co-op campaign**: two gamepads or a keyboard and a gamepad,

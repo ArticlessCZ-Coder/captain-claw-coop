@@ -35,6 +35,7 @@ Build_Release/vim.exe.stackdump
 # Windows build (build_win.sh)
 build-win/
 Build_Release/claw-link.exe
+Build_Release/Update.exe
 Build_Release/claw-link-notices.txt
 online/node_modules/
 online/.wrangler/
