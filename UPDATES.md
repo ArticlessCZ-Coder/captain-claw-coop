@@ -42,6 +42,16 @@ After publication, verify the release asset digest and test Update.exe
 from .004. Record the result here and in ONLINE.md.
 
 
+## When Windows locks a game file
+
+Older Update.exe versions check all three executables before contacting
+GitHub. If they report a generic permissions error, close the game and
+the link helper. Restart Windows if the MIDI process remains. Replace
+Update.exe once with the fixed standalone updater. Updates preserve the
+running updater itself. The fix checks the installed version first and
+skips byte-identical MIDI and DLL files. For changed files the error
+identifies the path Windows blocked. Keep saves and CLAW.REZ in place.
+
 ## For players
 
 Extract the full Windows ZIP to a writable folder once. Add your own
@@ -139,6 +149,10 @@ and checks preservation before moving it to Build_Release/Release/TAG/.
 It never uploads anything. Keep the release ZIP name unchanged.
 
 ## Changelog
+
+- **2026-12-20** Reproduced the .007 generic error with a simulated MIDI
+  file lock. The fixed updater checked .007 and downloaded and installed
+  the verified live ZIP under that same lock using a .006 marker.
 
 - **2026-12-20** A playtester heard no voices or effects: log.txt filled with "No free channels available" from level start. With MixingChannels 16 the same build reproduced it; the game now mixes at least 64 channels whatever config.xml says (verified: 0 errors with config 16, test-coop.ps1 levels 1–11, test-online.ps1). The tester's actual config value is unknown.
 

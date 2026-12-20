@@ -282,6 +282,26 @@ func install(root string, data []byte, tag string, rename func(string, string) e
 		if err != nil {
 			return err
 		}
+		// An older MIDI server can outlive the game and lock these files.
+		// Leave identical copies alone. Changed binaries must still be installed.
+		if present && (name == "MidiProc.exe" || strings.HasSuffix(name, ".dll")) {
+			old, e := os.ReadFile(path)
+			if e != nil {
+				return e
+			}
+			next, e := os.ReadFile(filepath.Join(tmp, "new", name))
+			if e != nil {
+				return e
+			}
+			if bytes.Equal(old, next) {
+				continue
+			}
+			file, e := os.OpenFile(path, os.O_WRONLY, 0)
+			if e != nil {
+				return fmt.Errorf("Cannot replace %s. Close the game and MidiProc.exe or restart Windows. %w", name, e)
+			}
+			file.Close()
+		}
 		plan = append(plan, entry{name, present})
 	}
 	journal, err := json.Marshal(plan)
@@ -341,6 +361,13 @@ func update(root string) (string, error) {
 			return "", errors.New("Place Update.exe beside openclaw-coop.exe.")
 		}
 	}
+	if dirty, e := exists(filepath.Join(root, pending), true); e != nil {
+		return "", e
+	} else if dirty {
+		if e = checkClosed(root); e != nil {
+			return "", e
+		}
+	}
 	if err := recoverUpdate(root); err != nil {
 		return "", err
 	}
@@ -367,12 +394,19 @@ func update(root string) (string, error) {
 	if a.ID <= 0 || a.Size <= 0 || a.Size > maxBytes || !strings.HasPrefix(a.Digest, "sha256:") {
 		return "", errors.New("Missing or invalid GitHub release digest.")
 	}
+	if err = checkClosed(root); err != nil {
+		return "", err
+	}
 	fmt.Printf("Downloading %s (%.1f MB)...\n", tag, float64(a.Size)/1000000)
 	archive, err := fetch(fmt.Sprintf("/assets/%d", a.ID), "application/octet-stream", a.Size)
 	if err != nil {
 		return "", err
 	}
 	if err = verify(archive, a); err != nil {
+		return "", err
+	}
+	// The player may have started the game during the download.
+	if err = checkClosed(root); err != nil {
 		return "", err
 	}
 	fmt.Println("Verified. Installing game files...")

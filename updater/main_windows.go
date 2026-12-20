@@ -22,17 +22,23 @@ func run(root string) (string, error) {
 	if _, err := os.Stat(filepath.Join(root, "..", ".git")); err == nil {
 		return "", errors.New("This is a development checkout. Use a separate extracted game folder.")
 	}
-	for _, name := range []string{"openclaw-coop.exe", "claw-link.exe", "MidiProc.exe"} {
+	return update(root)
+}
+
+// An up-to-date installation needs no file access beyond reading its version.
+// Check executable locks only when an install or recovery will actually write.
+func checkClosed(root string) error {
+	for _, name := range []string{"openclaw-coop.exe", "claw-link.exe"} {
 		f, err := os.OpenFile(filepath.Join(root, name), os.O_WRONLY, 0)
 		if os.IsNotExist(err) {
 			continue
 		}
 		if err != nil {
-			return "", errors.New("Close the game before updating and check write permissions.")
+			return fmt.Errorf("Close %s before updating. Windows reported: %w", name, err)
 		}
 		f.Close()
 	}
-	return update(root)
+	return nil
 }
 
 func main() {
